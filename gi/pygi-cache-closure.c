@@ -49,6 +49,7 @@ _pygi_marshal_from_py_interface_callback (PyGIInvokeState *state,
     PyObject *py_user_data = NULL;
     gboolean has_user_data = callback_cache->has_user_data
                              && callback_cache->user_data_index > 0;
+    gboolean has_destroy_notify;
 
     if (py_arg == _PyGIDefaultArgPlaceholder) {
         /* We need to have an async to "marshal" instead in this case. */
@@ -136,8 +137,9 @@ _pygi_marshal_from_py_interface_callback (PyGIInvokeState *state,
      * explicit information and setup a dummy notification to avoid a crash
      * later on in _pygi_destroy_notify_callback_closure.
      */
-    if (callback_cache->has_destroy_notify
-        && callback_cache->destroy_notify_index > 0) {
+    has_destroy_notify = callback_cache->has_destroy_notify
+                         && callback_cache->destroy_notify_index > 0;
+    if (has_destroy_notify) {
         PyGIArgCache *destroy_cache = _pygi_callable_cache_get_arg (
             callable_cache, callback_cache->destroy_notify_index);
 
@@ -169,7 +171,7 @@ _pygi_marshal_from_py_interface_callback (PyGIInvokeState *state,
     /* Use the PyGICClosure as data passed to cleanup for GI_SCOPE_TYPE_CALL. */
     pygi_marshal_cleanup_data_init_full (
         cleanup_data, closure,
-        callback_cache->scope == GI_SCOPE_TYPE_CALL
+        callback_cache->scope == GI_SCOPE_TYPE_CALL && !has_destroy_notify
             ? (GDestroyNotify)_pygi_invoke_closure_free
             : NULL,
         (GDestroyNotify)_pygi_invoke_closure_free);
