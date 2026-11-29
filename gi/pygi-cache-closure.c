@@ -45,17 +45,16 @@ _pygi_marshal_from_py_interface_callback (PyGIInvokeState *state,
     GICallableInfo *callable_info;
     PyGICClosure *closure;
     PyGIArgCache *user_data_cache = NULL;
-    PyGIArgCache *destroy_cache = NULL;
-    PyGICallbackCache *callback_cache;
+    PyGICallbackCache *callback_cache = (PyGICallbackCache *)arg_cache;
     PyObject *py_user_data = NULL;
-
-    callback_cache = (PyGICallbackCache *)arg_cache;
+    gboolean has_user_data = callback_cache->has_user_data
+                             && callback_cache->user_data_index > 0;
 
     if (py_arg == _PyGIDefaultArgPlaceholder) {
         /* We need to have an async to "marshal" instead in this case. */
         if (!state->py_async) return FALSE;
 
-        if (callback_cache->user_data_index <= 0) return FALSE;
+        if (!has_user_data) return FALSE;
 
         user_data_cache = _pygi_callable_cache_get_arg (
             callable_cache, callback_cache->user_data_index);
@@ -68,7 +67,7 @@ _pygi_marshal_from_py_interface_callback (PyGIInvokeState *state,
         return TRUE;
     }
 
-    if (callback_cache->has_user_data && callback_cache->user_data_index > 0) {
+    if (has_user_data) {
         user_data_cache = _pygi_callable_cache_get_arg (
             callable_cache, callback_cache->user_data_index);
         if (user_data_cache->py_arg_index < state->n_py_in_args) {
@@ -139,35 +138,35 @@ _pygi_marshal_from_py_interface_callback (PyGIInvokeState *state,
      */
     if (callback_cache->has_destroy_notify
         && callback_cache->destroy_notify_index > 0) {
-        destroy_cache = _pygi_callable_cache_get_arg (
+        PyGIArgCache *destroy_cache = _pygi_callable_cache_get_arg (
             callable_cache, callback_cache->destroy_notify_index);
-    }
 
-    if (destroy_cache) {
-        if (user_data_cache != NULL) {
-            state->args[destroy_cache->c_arg_index].arg_value.v_pointer =
-                _pygi_invoke_closure_free;
-        } else {
-            char *full_name =
-                pygi_callable_cache_get_full_name (callable_cache);
-            gchar *msg = g_strdup_printf (
-                "Callables passed to %s will leak references because "
-                "the method does not support a user_data argument. "
-                "See: https://bugzilla.gnome.org/show_bug.cgi?id=685598",
-                full_name);
-            g_free (full_name);
-            if (PyErr_WarnEx (PyExc_RuntimeWarning, msg, 2)) {
+        if (destroy_cache) {
+            if (has_user_data) {
+                state->args[destroy_cache->c_arg_index].arg_value.v_pointer =
+                    _pygi_invoke_closure_free;
+            } else {
+                char *full_name =
+                    pygi_callable_cache_get_full_name (callable_cache);
+                gchar *msg = g_strdup_printf (
+                    "Callables passed to %s will leak references because "
+                    "the method does not support a user_data argument. "
+                    "See: https://bugzilla.gnome.org/show_bug.cgi?id=685598",
+                    full_name);
+                g_free (full_name);
+                if (PyErr_WarnEx (PyExc_RuntimeWarning, msg, 2)) {
+                    g_free (msg);
+                    _pygi_invoke_closure_free (closure);
+                    return FALSE;
+                }
                 g_free (msg);
-                _pygi_invoke_closure_free (closure);
-                return FALSE;
+                state->args[destroy_cache->c_arg_index].arg_value.v_pointer =
+                    _pygi_destroy_notify_dummy;
             }
-            g_free (msg);
-            state->args[destroy_cache->c_arg_index].arg_value.v_pointer =
-                _pygi_destroy_notify_dummy;
         }
     }
 
-    /* Use the PyGIClosure as data passed to cleanup for GI_SCOPE_TYPE_CALL. */
+    /* Use the PyGICClosure as data passed to cleanup for GI_SCOPE_TYPE_CALL. */
     pygi_marshal_cleanup_data_init_full (
         cleanup_data, closure,
         callback_cache->scope == GI_SCOPE_TYPE_CALL
