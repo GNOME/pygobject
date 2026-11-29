@@ -1738,6 +1738,48 @@ class _RefCountTestBase:
         self.assertIsNone(data_ref())
         self.assertFalse(obj.handler_is_connected(handler_id))
 
+    @unittest.skipUnless(hasattr(sys, "getrefcount"), "no sys.getrefcount")
+    def test_callback_weak_ref_count(self):
+        # connect(..., weak=True) should only weakly reference the object passed in
+        # and auto-disconnect the signal when the object is destroyed.
+
+        EXTRA_ARG = 13
+
+        class Data(GObject.Object):
+            def __init__(self, inst, inst_type):
+                super().__init__()
+                self._inst = inst
+                self._inst_type = inst_type
+
+            def callback(self, inst, value, extra_arg):
+                assert isinstance(self, Data)
+                assert isinstance(inst, self._inst_type)
+                assert inst == self._inst
+                assert extra_arg == EXTRA_ARG
+                return value // 2
+
+        obj = self.Object()
+        data = Data(obj, self.Object)
+        data_ref = weakref.ref(data)
+        self.assertEqual(sys.getrefcount(data), 2 if sys.version_info < (3, 14) else 1)
+
+        handler_id = obj.connect(
+            "sig-with-int64-prop",
+            data.callback,
+            EXTRA_ARG,
+            weak=True,
+        )
+        self.assertEqual(sys.getrefcount(data), 2 if sys.version_info < (3, 14) else 1)
+
+        res = obj.emit("sig-with-int64-prop", 42)
+        self.assertEqual(res, 21)
+        self.assertEqual(sys.getrefcount(data), 2 if sys.version_info < (3, 14) else 1)
+
+        del data
+
+        self.assertIsNone(data_ref())
+        self.assertFalse(obj.handler_is_connected(handler_id))
+
 
 class TestRefCountsNonIntrospected(unittest.TestCase, _RefCountTestBase):
     class Object(GObject.Object):

@@ -712,8 +712,6 @@ class Object(GObjectModule.Object):
     set_property = _gi.GObject.set_property
     set_properties = _gi.GObject.set_properties
     bind_property = _gi.GObject.bind_property
-    connect = _gi.GObject.connect
-    connect_after = _gi.GObject.connect_after
     connect_object = _gi.GObject.connect_object
     connect_object_after = _gi.GObject.connect_object_after
     disconnect_by_func = _gi.GObject.disconnect_by_func
@@ -742,6 +740,68 @@ class Object(GObjectModule.Object):
         """
         super().freeze_notify()
         return _FreezeNotifyManager(self)
+
+    @functools.wraps(_gi.GObject.connect)
+    def connect(
+        self,
+        detailed_signal: str,
+        handler: typing.Callable[[Object, ...], typing.Any],
+        *args: typing.Any,
+        weak: bool = False,
+    ) -> int:
+        if weak:
+            return self.__connect_method(detailed_signal, handler, *args)
+        return _gi.GObject.connect(self, detailed_signal, handler, *args)
+
+    @functools.wraps(_gi.GObject.connect_after)
+    def connect_after(
+        self,
+        detailed_signal: str,
+        handler: typing.Callable[[Object, ...], typing.Any],
+        *args: typing.Any,
+        weak: bool = False,
+    ) -> int:
+        if weak:
+            return self.__connect_method(
+                detailed_signal,
+                handler,
+                *args,
+                after=True,
+            )
+        return _gi.GObject.connect_after(self, detailed_signal, handler, *args)
+
+    def __connect_method(
+        self,
+        detailed_signal: str,
+        handler: typing.Callable[[Object, ...], typing.Any],
+        *args: typing.Any,
+        after: bool = False,
+    ) -> int | None:
+        try:
+            object = handler.__self__
+            func = handler.__func__
+        except AttributeError:
+            raise TypeError(
+                f"Expected an instance method as handler, got a {type(handler)}"
+            )
+
+        n_extra_args = len(args)
+
+        @functools.wraps(func)
+        def new_handler(instance, *args):
+            head = args[: -(n_extra_args + 1)]
+            object = args[-(n_extra_args + 1)]
+            tail = args[-n_extra_args:] if n_extra_args > 0 else []
+            return func(object, instance, *head, *tail)
+
+        return self.connect_full(
+            detailed_signal,
+            new_handler,
+            *args,
+            object=object,
+            swapped=False,
+            after=after,
+        )
 
     def connect_data(
         self,
@@ -813,12 +873,7 @@ class Object(GObjectModule.Object):
             raise TypeError(
                 f"Expected an instance method as handler, got a {type(handler)}"
             )
-        if not isinstance(obj, GObject):
-            raise TypeError(
-                f"Expected an instance method belonging "
-                f"to a GObject object, got a {type(obj)}"
-            )
-        return self.connect_object(detailed_signal, func, obj, *args)
+        return self.connect_full(detailed_signal, func, *args, object=obj, swapped=True)
 
     #
     # Aliases
