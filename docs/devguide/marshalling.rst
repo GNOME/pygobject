@@ -5,11 +5,16 @@ PyGObject is written part in Python, and part in C. This can make it hard to fin
 This document should give you enough context so you can confidently start working on PyGObject's
 marshalling logic.
 
+.. note::
+
+  This document provides the current state as of PyGObject 3.59.0. The bindings are not perfect,
+  and contain a lot of history: Python bindings were among the first language bindings.
+
 PyGObject marshals between Python and (C-) libraries exposed via
 `GObject Introspection <https://docs.gtk.org/girepository/>`_.
 
 Marshalling happens for ``GValue`` and ``GIArgument`` to/from Python types.
-Asynchronous functions have some special handling. Marshallers are generally cached (``pygi-cache.h``).
+Asynchronous functions are treated special. Marshallers are generally cached (``pygi-cache.h``).
 
 Marshalling happens for all interactions with libraries exposed through PyGObject:
 
@@ -28,8 +33,8 @@ Ownership
 ---------
 
 When an introspected function is called with anything more complex than an integer,
-the question of ownership arises. Who is responsible for (freeing) the data after a
-function is called? For this, parameters are annotated with ownership rules (``transfer``).
+the question of ownership arises. Who is responsible for freeing the data after a
+function has been called? For this, parameters are annotated with ownership rules (``transfer``).
 
 In the Python to C scenario (``*_from_py``):
 
@@ -74,28 +79,40 @@ There's a few cases where cleanup is needed:
 Note that a call that sets a :class:`~gi.repository.GLib.Error` is still a successful call.
 
 Note that the cleanup data is not always the marshalled value, but can contain more information needed to
-properly free an object. A good example is closures.
+properly free an object. A good example is closures, and C arrays.
+
+In those cases we need extra data to properly free data (arg data != cleanup data):
+
+* buffers: arg = raw data, cleanup data keeps reference to :class:`PyBuffer`. When *transfer everything*, the buffer is copied.
+* Foreign structs: needed to support pycairo types alongside PyGObject.
+* C-array: ``arg = GArray->data; cleanup_data = GArray``, so we know the number of elements in the array.
+* Closures: ``arg = PyGICClosure->function_ptr``. If a ``destroy_func`` is present we clean up with that,
+  otherwise set ``cleanup_data = PyGICClosure`` if scope is ``GI_SCOPE_TYPE_CALL`` (clean up after the call completes).
 
 Collections
 -----------
 
-Collection types (``GArray``, ``GPtrArray``, ``GHashTable``, ``GList``, ``GSlist``) have special serializers.
+Collection types (``GArray``, ``GPtrArray``, ``GHashTable``, ``GList``, ``GSlist``, and C arrays) have special serializers.
 
 Because those types contain other types, everything from an integer to an object, PyGObject collects the
 cleanup data for each element that's part of the collection.
 
-Arrays and has tables can be reference counted, lists can't. For lists it's quite evident PyGObject has to
+Arrays and hash tables can be reference counted, lists and C arrays can't. For lists and C arrays it's quite evident PyGObject has to
 keep track of cleanup data for each element in the list.
 
 The case of arrays and hash tables is a bit more complicated. Currently no ``free_func`` is set, except
 for UTF8 and filename types when the ownership type is *transfer everything*.
-For hash tables, the key and value ownership type is changed to avoid double free.
-
-The current approach is not ideal, since it leaks references for other pointer types than
+Other types are freed via ``cleanup_data``, if *transfer nothing* for hash tables,
+*transfer nothing/container* for arrays.
+This approach is not ideal, since it leaks references for pointer types other than
 UTF8 and filenames.
 
-NB. There's no guarantee that the introspected library will use the appropriate ``_ref``
-and ``_unref`` functions on arrays and hash tables.
+Python objects that support the :class:`PyBuffer` protocol and serialize to a C array
+can use an optimized zero-copy path for *transfer nothing/container*.
+The Python buffer is directly used, and a reference is helt to the buffer.
+
+NB. Due to historic reasons, there's no guarantee that the introspected library will
+use the appropriate ``_ref`` and ``_unref`` functions on arrays and hash tables.
 
 Non-GI Marshallers
 ------------------
