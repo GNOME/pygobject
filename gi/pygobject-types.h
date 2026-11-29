@@ -39,6 +39,7 @@ struct _PyGClosure {
     gboolean swap_data_is_gobject; /* set if the swap data is a "borrowed"
                                     * pointer to a GObject. the object is set up
                                     * to watch the closure using g_object_watch_closure */
+    gboolean swapped;              /* [TODO] */
 };
 
 typedef enum {

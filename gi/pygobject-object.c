@@ -1288,7 +1288,8 @@ pygobject_bind_property (PyGObject *self, PyObject *args, PyObject *kwargs)
 
 static PyObject *
 connect_helper (PyGObject *self, gchar *name, PyObject *callback,
-                PyObject *extra_args, PyObject *object, gboolean after)
+                PyObject *extra_args, PyObject *object, gboolean after,
+                gboolean swapped)
 {
     guint sigid;
     GQuark detail = 0;
@@ -1331,6 +1332,8 @@ connect_helper (PyGObject *self, gchar *name, PyObject *callback,
         closure = pyg_closure_new (callback, extra_args, object);
     }
 
+    ((PyGClosure *)closure)->swapped = swapped;
+
     pygobject_watch_closure ((PyObject *)self, closure);
     handlerid = g_signal_connect_closure_by_id (self->obj, sigid, detail,
                                                 closure, after);
@@ -1366,7 +1369,8 @@ pygobject_connect (PyGObject *self, PyObject *args)
     extra_args = PySequence_GetSlice (args, 2, len);
     if (extra_args == NULL) return NULL;
 
-    ret = connect_helper (self, name, callback, extra_args, NULL, FALSE);
+    ret = connect_helper (self, name, callback, extra_args, NULL,
+                          /* after */ FALSE, /* swapped */ FALSE);
     Py_DECREF (extra_args);
     return ret;
 }
@@ -1402,7 +1406,8 @@ pygobject_connect_after (PyGObject *self, PyObject *args)
     extra_args = PySequence_GetSlice (args, 2, len);
     if (extra_args == NULL) return NULL;
 
-    ret = connect_helper (self, name, callback, extra_args, NULL, TRUE);
+    ret = connect_helper (self, name, callback, extra_args, NULL,
+                          /* after */ TRUE, /* swapped */ FALSE);
     Py_DECREF (extra_args);
     return ret;
 }
@@ -1438,7 +1443,8 @@ pygobject_connect_object (PyGObject *self, PyObject *args)
     extra_args = PySequence_GetSlice (args, 3, len);
     if (extra_args == NULL) return NULL;
 
-    ret = connect_helper (self, name, callback, extra_args, object, FALSE);
+    ret = connect_helper (self, name, callback, extra_args, object,
+                          /* after */ FALSE, /* swapped */ TRUE);
     Py_DECREF (extra_args);
     return ret;
 }
@@ -1474,7 +1480,52 @@ pygobject_connect_object_after (PyGObject *self, PyObject *args)
     extra_args = PySequence_GetSlice (args, 3, len);
     if (extra_args == NULL) return NULL;
 
-    ret = connect_helper (self, name, callback, extra_args, object, TRUE);
+    ret = connect_helper (self, name, callback, extra_args, object,
+                          /* after */ TRUE, /* swapped */ TRUE);
+    Py_DECREF (extra_args);
+    return ret;
+}
+
+static PyObject *
+pygobject_connect_full (PyGObject *self, PyObject *args, PyObject *kwargs)
+{
+    PyObject *first, *callback, *object, *extra_args, *ret;
+    gchar *name;
+    gboolean after, swapped;
+    Py_ssize_t len;
+
+    static char *kwlist[] = { "", "", "object", "after", "swapped", NULL };
+
+    len = PyTuple_Size (args);
+    if (len < 2) {
+        PyErr_SetString (PyExc_TypeError,
+                         "GObject.connect_full requires at least 2 arguments");
+        return NULL;
+    }
+    first = PySequence_GetSlice (args, 0, 2);
+    if (!PyArg_ParseTupleAndKeywords (
+            first, kwargs, "sO|$Opp:GObject.connect_full", kwlist, &name,
+            &callback, &object, &after, &swapped)) {
+        Py_DECREF (first);
+        return NULL;
+    }
+    Py_DECREF (first);
+    if (!PyCallable_Check (callback)) {
+        PyErr_SetString (PyExc_TypeError, "second argument must be callable");
+        return NULL;
+    }
+    if (object && !PyObject_TypeCheck (object, &PyGObject_Type)) {
+        PyErr_SetString (PyExc_TypeError, "object argument must be a GObject");
+        return NULL;
+    }
+
+    CHECK_GOBJECT (self);
+
+    extra_args = PySequence_GetSlice (args, 2, len);
+    if (extra_args == NULL) return NULL;
+
+    ret = connect_helper (self, name, callback, extra_args, object, after,
+                          swapped);
     Py_DECREF (extra_args);
     return ret;
 }
@@ -1820,6 +1871,8 @@ static PyMethodDef pygobject_methods[] = {
     { "connect_object", (PyCFunction)pygobject_connect_object, METH_VARARGS },
     { "connect_object_after", (PyCFunction)pygobject_connect_object_after,
       METH_VARARGS },
+    { "connect_full", (PyCFunction)pygobject_connect_full,
+      METH_VARARGS | METH_KEYWORDS },
     { "disconnect_by_func", (PyCFunction)pygobject_disconnect_by_func,
       METH_VARARGS },
     { "handler_block_by_func", (PyCFunction)pygobject_handler_block_by_func,

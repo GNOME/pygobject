@@ -29,12 +29,30 @@
 /* -------------- PyGClosure ----------------- */
 
 static void
-pyg_closure_set_swap_data (PyGClosure *pc, PyObject *params)
+pyg_closure_set_swap_data (PyGClosure *pc, Py_ssize_t pos, PyObject *params)
 {
     if (pc->swap_data_is_gobject)
-        PyTuple_SetItem (params, 0, pygobject_new (G_OBJECT (pc->swap_data)));
+        PyTuple_SetItem (params, pos,
+                         pygobject_new (G_OBJECT (pc->swap_data)));
     else
-        PyTuple_SetItem (params, 0, Py_NewRef (pc->swap_data));
+        PyTuple_SetItem (params, pos, Py_NewRef (pc->swap_data));
+}
+
+static gboolean
+set_param_from_gvalue (const GValue *value, Py_ssize_t pos, PyObject *params)
+{
+    PyObject *item = pyg_value_to_pyobject (value, FALSE);
+
+    if (item == NULL) {
+        if (!PyErr_Occurred ())
+            PyErr_SetString (PyExc_TypeError,
+                             "can't convert parameter to desired type");
+
+        PyErr_Print ();
+        return FALSE;
+    }
+    PyTuple_SetItem (params, pos, item);
+    return TRUE;
 }
 
 static gboolean
@@ -100,26 +118,21 @@ pyg_closure_marshal (GClosure *closure, GValue *return_value,
 
     /* construct Python tuple for the parameter values */
     params = PyTuple_New (n_param_values);
+
     for (i = 0; i < n_param_values; i++) {
-        /* swap in a different initial data for connect_object() */
-        if (i == 0 && G_CCLOSURE_SWAP_DATA (closure)) {
+        if (i == 0 && G_CCLOSURE_SWAP_DATA (closure) && pc->swapped) {
+            /* swap in a different initial data for connect_object() */
             g_return_if_fail (pc->swap_data != NULL);
-            pyg_closure_set_swap_data (pc, params);
+            pyg_closure_set_swap_data (pc, i, params);
         } else {
-            PyObject *item = pyg_value_to_pyobject (&param_values[i], FALSE);
-
-            if (item == NULL) {
-                if (!PyErr_Occurred ())
-                    PyErr_SetString (
-                        PyExc_TypeError,
-                        "can't convert parameter to desired type");
-
-                PyErr_Print ();
-
-                goto out;
-            }
-            PyTuple_SetItem (params, i, item);
+            if (!set_param_from_gvalue (&param_values[i], i, params)) goto out;
         }
+    }
+
+    if (G_CCLOSURE_SWAP_DATA (closure) && !pc->swapped) {
+        g_return_if_fail (pc->swap_data != NULL);
+        _PyTuple_Resize (&params, n_param_values + 1);
+        pyg_closure_set_swap_data (pc, n_param_values, params);
     }
 
     pyg_closure_invoke_with_extra_data (pc, params, return_value);
@@ -145,10 +158,12 @@ pyg_closure_new_full (guint sizeof_closure, PyObject *callback,
     if (swap_data != NULL && PyObject_TypeCheck (swap_data, &PyGObject_Type)) {
         GObject *data = pygobject_get (swap_data);
         g_object_watch_closure (data, closure);
+        ((PyGClosure *)closure)->swapped = TRUE;
         ((PyGClosure *)closure)->swap_data = data;
         ((PyGClosure *)closure)->swap_data_is_gobject = TRUE;
         closure->derivative_flag = TRUE;
     } else if (swap_data != NULL) {
+        ((PyGClosure *)closure)->swapped = TRUE;
         ((PyGClosure *)closure)->swap_data = Py_NewRef (swap_data);
         closure->derivative_flag = TRUE;
     }
@@ -333,66 +348,64 @@ pygi_signal_closure_marshal (GClosure *closure, GValue *return_value,
 
     /* construct Python tuple for the parameter values */
     params = PyTuple_New (n_param_values);
-    for (i = 0; i < n_param_values; i++) {
-        /* swap in a different initial data for connect_object() */
-        if (i == 0 && G_CCLOSURE_SWAP_DATA (closure)) {
-            g_return_if_fail (pc->swap_data != NULL);
-            pyg_closure_set_swap_data (pc, params);
-        } else if (i == 0) {
-            PyObject *item = pyg_value_to_pyobject (&param_values[i], FALSE);
 
-            if (item == NULL) {
-                PyErr_Print ();
-                goto out;
-            }
-            PyTuple_SetItem (params, i, item);
+    /* swap in a different initial data for connect_object() */
+    if (G_CCLOSURE_SWAP_DATA (closure) && pc->swapped) {
+        g_return_if_fail (pc->swap_data != NULL);
+        pyg_closure_set_swap_data (pc, 0, params);
+    } else {
+        if (!set_param_from_gvalue (&param_values[0], 0, params)) goto out;
+    }
 
-        } else {
-            GIArgInfo arg_info;
-            GITypeInfo *type_info;
-            GITypeTag type_tag;
-            GIArgument arg;
-            PyObject *item = NULL;
-            gboolean pass_struct_by_ref;
-            GITransfer transfer;
-            gsize array_length;
+    for (i = 1; i < n_param_values; i++) {
+        GIArgInfo arg_info;
+        GITypeInfo *type_info;
+        GITypeTag type_tag;
+        GIArgument arg;
+        PyObject *item = NULL;
+        gboolean pass_struct_by_ref;
+        GITransfer transfer;
+        gsize array_length;
 
-            gi_callable_info_load_arg (GI_CALLABLE_INFO (signal_info), i - 1,
-                                       &arg_info);
-            type_info = gi_arg_info_get_type_info (&arg_info);
+        gi_callable_info_load_arg (GI_CALLABLE_INFO (signal_info), i - 1,
+                                   &arg_info);
+        type_info = gi_arg_info_get_type_info (&arg_info);
 
-            arg = pygi_argument_from_g_value (&param_values[i], type_info);
-            type_tag = gi_type_info_get_tag (type_info);
+        arg = pygi_argument_from_g_value (&param_values[i], type_info);
+        type_tag = gi_type_info_get_tag (type_info);
 
-            pass_struct_by_ref =
-                should_pass_struct_by_ref (type_info, type_tag);
-            transfer = pass_struct_by_ref ? GI_TRANSFER_EVERYTHING
-                                          : GI_TRANSFER_NOTHING;
+        pass_struct_by_ref = should_pass_struct_by_ref (type_info, type_tag);
+        transfer = pass_struct_by_ref ? GI_TRANSFER_EVERYTHING
+                                      : GI_TRANSFER_NOTHING;
 
-            if (array_length_from_parameter (GI_CALLABLE_INFO (signal_info),
-                                             type_info, param_values,
-                                             n_param_values, &array_length))
-                item = pygi_argument_to_py_with_array_length (
-                    type_info, arg, transfer, array_length);
-            else
-                item = pygi_argument_to_py (type_info, arg, transfer);
+        if (array_length_from_parameter (GI_CALLABLE_INFO (signal_info),
+                                         type_info, param_values,
+                                         n_param_values, &array_length))
+            item = pygi_argument_to_py_with_array_length (
+                type_info, arg, transfer, array_length);
+        else
+            item = pygi_argument_to_py (type_info, arg, transfer);
 
-            if (pass_struct_by_ref && item
-                && PyObject_IsInstance (item, (PyObject *)&PyGIBoxed_Type)) {
-                ((PyGBoxed *)item)->free_on_dealloc = FALSE;
-                pass_by_ref_structs =
-                    g_slist_prepend (pass_by_ref_structs, item);
-            }
-
-            gi_base_info_unref (type_info);
-            gi_base_info_clear (&arg_info);
-
-            if (item == NULL) {
-                PyErr_Print ();
-                goto out;
-            }
-            PyTuple_SetItem (params, i, item);
+        if (pass_struct_by_ref && item
+            && PyObject_IsInstance (item, (PyObject *)&PyGIBoxed_Type)) {
+            ((PyGBoxed *)item)->free_on_dealloc = FALSE;
+            pass_by_ref_structs = g_slist_prepend (pass_by_ref_structs, item);
         }
+
+        gi_base_info_unref (type_info);
+        gi_base_info_clear (&arg_info);
+
+        if (item == NULL) {
+            PyErr_Print ();
+            goto out;
+        }
+        PyTuple_SetItem (params, i, item);
+    }
+
+    if (G_CCLOSURE_SWAP_DATA (closure) && !pc->swapped) {
+        g_return_if_fail (pc->swap_data != NULL);
+        _PyTuple_Resize (&params, n_param_values + 1);
+        pyg_closure_set_swap_data (pc, n_param_values, params);
     }
 
     if (pyg_closure_invoke_with_extra_data (pc, params, return_value)) {
