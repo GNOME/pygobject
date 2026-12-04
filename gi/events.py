@@ -796,10 +796,22 @@ else:
             self._source.disable()
 
 
-# The following are deprecated in 3.13 and will be removed in 3.16,
-# keep current code working that uses it to the point that we can.
-# NOTE: Convenient filtering was added in python 3.10, just ignore all warnings
-with warnings.catch_warnings():
+# asyncio polices are deprecated in python 3.13 and removed in 3.16.
+# When available, use the policy and suppress the warnings. Other than that
+# this code keeps the policy working as a context manager in 3.16 and later.
+@contextmanager
+def _ignore_asyncio_policy_deprecations():
+    # Keep the GLib context manager usable as Python removes its policy APIs.
+    with warnings.catch_warnings():
+        warnings.filterwarnings(
+            "ignore",
+            message=r"'asyncio\.(AbstractEventLoopPolicy|get_event_loop_policy|set_event_loop_policy)' is deprecated",
+            category=DeprecationWarning,
+        )
+        yield
+
+
+with _ignore_asyncio_policy_deprecations():
     AbstractEventLoopPolicy = getattr(asyncio, "AbstractEventLoopPolicy", object)
 
 
@@ -898,7 +910,7 @@ class GLibEventLoopPolicy(AbstractEventLoopPolicy):
             pass
 
         if not force_implicit:
-            with warnings.catch_warnings():
+            with _ignore_asyncio_policy_deprecations():
                 if not isinstance(_get_event_loop_policy(), GLibEventLoopPolicy):
                     return None
 
@@ -949,7 +961,7 @@ class GLibEventLoopPolicy(AbstractEventLoopPolicy):
         return GLibEventLoop(GLib.MainContext())
 
     def __enter__(self):
-        with warnings.catch_warnings():
+        with _ignore_asyncio_policy_deprecations():
             self.__orig_policy = _get_event_loop_policy()
             _set_event_loop_policy(self)
 
@@ -963,7 +975,7 @@ class GLibEventLoopPolicy(AbstractEventLoopPolicy):
         for loop in self._loops.values():
             loop.close()
 
-        with warnings.catch_warnings():
+        with _ignore_asyncio_policy_deprecations():
             _set_event_loop_policy(self.__orig_policy)
 
         # Do not supress any exceptions
