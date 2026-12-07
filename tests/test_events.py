@@ -161,8 +161,9 @@ class GLibEventLoopPolicyTests(unittest.TestCase):
 
         def activate(app):
             app.hold()
-            app.create_asyncio_task(task())
+            # Register first to avoid hanging on failure
             GLib.timeout_add(500, app.release)
+            app.create_asyncio_task(task())
 
         app = Gio.Application()
         app.connect("activate", activate)
