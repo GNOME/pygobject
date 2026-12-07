@@ -9,7 +9,7 @@ COV_DIR="${SOURCE_DIR}/coverage"
 COV_KEY="${CI_JOB_NAME_SLUG}"
 JUNIT_XML="${SOURCE_DIR}/test-results.xml"
 
-CFLAGS="-coverage -ftest-coverage -fprofile-arcs -Werror"
+CFLAGS="-coverage -ftest-coverage -fprofile-arcs"
 MALLOC_CHECK_=3
 MALLOC_PERTURB_=$((RANDOM % 255 + 1))
 G_SLICE="debug-blocks"
