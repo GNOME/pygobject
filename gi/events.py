@@ -802,9 +802,6 @@ else:
 with warnings.catch_warnings():
     AbstractEventLoopPolicy = getattr(asyncio, "AbstractEventLoopPolicy", object)
 
-_set_event_loop_policy = getattr(asyncio, "set_event_loop_policy", lambda: None)
-_get_event_loop_policy = getattr(asyncio, "get_event_loop_policy", lambda: None)
-
 
 class GLibEventLoopPolicy(AbstractEventLoopPolicy):
     """An asyncio event loop policy that runs the GLib main loop.
@@ -826,12 +823,27 @@ class GLibEventLoopPolicy(AbstractEventLoopPolicy):
     asyncio.
     """
 
+    _entered = []
     _loops = {}
     # COMPAT: child watchers were removed in cpython 3.12
     _child_watcher = None
 
     def __init__(self):
         self.__orig_policy = None
+
+    @classmethod
+    def _set_event_loop_policy(cls, policy):
+        if policy is not None:
+            cls._entered.insert(0, policy)
+        else:
+            cls._entered.pop(0)
+
+    @classmethod
+    def _get_event_loop_policy(cls):
+        if cls._entered:
+            return cls._entered[0]
+
+        return None
 
     def get_event_loop(self):
         """Get the event loop for the current context.
@@ -979,3 +991,11 @@ class GLibEventLoopPolicy(AbstractEventLoopPolicy):
                     cls._child_watcher.attach_loop(cls._get_event_loop())
 
             return cls._child_watcher
+
+
+_set_event_loop_policy = getattr(
+    asyncio, "set_event_loop_policy", GLibEventLoopPolicy._set_event_loop_policy
+)
+_get_event_loop_policy = getattr(
+    asyncio, "get_event_loop_policy", GLibEventLoopPolicy._get_event_loop_policy
+)
