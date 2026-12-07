@@ -1,4 +1,3 @@
-import asyncio
 import unittest
 
 import pytest
@@ -418,8 +417,8 @@ class TestDBusConnection:
 class AsyncDBusTests(unittest.TestCase):
     def setUp(self):
         policy = GLibEventLoopPolicy()
-        asyncio.set_event_loop_policy(policy)
-        self.addCleanup(asyncio.set_event_loop_policy, None)
+        policy.__enter__()
+        self.addCleanup(policy.__exit__, None, None, None)
         self.loop = policy.get_event_loop()
         self.addCleanup(self.loop.close)
 
