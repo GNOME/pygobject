@@ -23,7 +23,7 @@ __all__ = ["GLibEventLoop", "GLibEventLoopPolicy"]
 import contextlib
 import sys
 import asyncio
-from asyncio import coroutines
+import inspect
 import signal
 import threading
 import selectors
@@ -529,9 +529,7 @@ if sys.platform != "win32":
 
         def add_signal_handler(self, sig, callback, *args):
             """Add a handler for UNIX signal"""
-            if coroutines.iscoroutine(callback) or coroutines.iscoroutinefunction(
-                callback
-            ):
+            if inspect.iscoroutine(callback) or inspect.iscoroutinefunction(callback):
                 raise TypeError("coroutines cannot be used with add_signal_handler()")
             self._check_closed()
 
