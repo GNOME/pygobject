@@ -528,6 +528,9 @@ class GLibEventLoopPolicyTests(unittest.TestCase):
             loop_otherctx = gi.events.GLibEventLoop(GLib.MainContext())
             check_loop_cannot_run(loop_otherctx)
 
+            # Verify the event loop is set in python
+            self.assertEqual(asyncio.get_event_loop(), loop)
+
         # But, once we are outside it works fine.
         check_loop_can_run(loop_samectx)
         check_loop_can_run(loop_otherctx)
