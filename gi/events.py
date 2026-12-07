@@ -24,6 +24,7 @@ import contextlib
 import sys
 import asyncio
 from asyncio import coroutines
+import math
 import signal
 import threading
 import selectors
@@ -254,9 +255,9 @@ class _GLibEventLoopMixin:
             return 0
 
         if self._scheduled:
-            # The time is floor'ed here.
+            # The time is ceil'ed here, we should not fire early.
             # Python dispatches everything ready within the next _clock_resolution.
-            timeout = int((self._scheduled[0]._when - self.time()) * 1000)
+            timeout = math.ceil((self._scheduled[0]._when - self.time()) * 1000)
             return timeout if timeout >= 0 else 0
 
         return -1
