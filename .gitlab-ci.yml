@@ -127,9 +127,9 @@ linux:
   parallel:
     matrix:
       - IMAGE_TAG: $[[ inputs.python_versions ]]
-        TEST_GTK_VERSION: "3.0"
-      - IMAGE_TAG: $[[ inputs.default_version ]]
         TEST_GTK_VERSION: "4.0"
+      - IMAGE_TAG: $[[ inputs.default_version ]]
+        TEST_GTK_VERSION: "3.0"
   artifacts:
     when: always
     paths:
