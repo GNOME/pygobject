@@ -104,12 +104,12 @@ class GLibEventLoopTests(GLibEventLoopTestsMixin, TestCase):
 class SubprocessWatcherTests(SubprocessMixin, TestCase):
     def setUp(self):
         super().setUp()
-        policy = gi.events.GLibEventLoopPolicy()
-        asyncio.set_event_loop_policy(policy)
-        self.loop = policy.get_event_loop()
+        self.policy = gi.events.GLibEventLoopPolicy()
+        self.policy.__enter__()
+        self.loop = self.policy.get_event_loop()
 
     def tearDown(self):
-        asyncio.set_event_loop_policy(None)
+        self.policy.__exit__(None, None, None)
         self.loop.close()
         super().tearDown()
 
@@ -338,27 +338,26 @@ class GLibEventLoopPolicyTests(unittest.TestCase):
         is done recursively.
         """
         policy = self.create_policy()
-        asyncio.set_event_loop_policy(policy)
-        self.addCleanup(asyncio.set_event_loop_policy, None)
-        loop = policy.get_event_loop()
+        with policy:
+            loop = policy.get_event_loop()
 
-        if not GTK4:
+            if not GTK4:
 
-            def main_gtk():
-                GLib.idle_add(loop.stop)
+                def main_gtk():
+                    GLib.idle_add(loop.stop)
+                    Gtk.main()
+
+                GLib.idle_add(main_gtk)
                 Gtk.main()
 
-            GLib.idle_add(main_gtk)
-            Gtk.main()
+            def main_glib():
+                GLib.idle_add(loop.stop)
+                GLib.MainLoop().run()
 
-        def main_glib():
-            GLib.idle_add(loop.stop)
+            GLib.idle_add(main_glib)
             GLib.MainLoop().run()
 
-        GLib.idle_add(main_glib)
-        GLib.MainLoop().run()
-
-        loop.close()
+            loop.close()
 
     def test_glib_task_prio(self):
         """Check that we can set a task priority."""
