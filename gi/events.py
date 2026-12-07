@@ -510,9 +510,7 @@ if sys.platform != "win32":
 
         def add_signal_handler(self, sig, callback, *args):
             """Add a handler for UNIX signal"""
-            if coroutines.iscoroutine(callback) or coroutines.iscoroutinefunction(
-                callback
-            ):
+            if coroutines.iscoroutine(callback) or _iscoroutinefunction(callback):
                 raise TypeError("coroutines cannot be used with add_signal_handler()")
             self._check_closed()
 
@@ -813,6 +811,8 @@ def _ignore_asyncio_policy_deprecations():
 
 with _ignore_asyncio_policy_deprecations():
     AbstractEventLoopPolicy = getattr(asyncio, "AbstractEventLoopPolicy", object)
+    # Python >= 3.16 does not have the function anymore
+    _iscoroutinefunction = getattr(coroutines, "iscoroutinefunction", lambda _: False)
 
 
 class GLibEventLoopPolicy(AbstractEventLoopPolicy):
