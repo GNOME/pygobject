@@ -5,6 +5,7 @@ sources = [
   'pygenum.c',
   'pygflags.c',
   'pyginterface.c',
+  'pyglog.c',
   'pygobject-class.c',
   'pygobject-object.c',
   'pygobject-props.c',

@@ -156,6 +156,10 @@ def pytest_configure(config):
     # always on for the tests.
     warnings.simplefilter("default", gi.PyGIDeprecationWarning)
 
+    import gi.logging
+
+    gi.logging.configure()
+
     # Otherwise we crash on the first gtk use when e.g. DISPLAY isn't set
     try:
         from gi.repository import Gtk

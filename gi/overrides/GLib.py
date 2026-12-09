@@ -154,10 +154,13 @@ def threads_init():
     )
 
 
+log_set_writer_func = _gi.log_set_writer_func
+
 __all__ += [
     "Error",
     "GError",
     "Pid",
+    "log_set_writer_func",
     "spawn_async",
     "threads_init",
 ]

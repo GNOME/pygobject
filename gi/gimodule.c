@@ -50,6 +50,7 @@
 #include "pygobject-props.h"
 #include "pygobject-types.h"
 #include "pygpointer.h"
+#include "pyglog.h"
 
 PyObject *PyGIWarning;
 PyObject *PyGIDeprecationWarning;
@@ -851,6 +852,24 @@ pyg_add_emission_hook (PyGObject *self, PyObject *args)
     return pyg_gulong_to_py (hook_id);
 }
 
+
+static PyObject *
+_wrap_pyg_log_set_writer_func (PyObject *self, PyObject *args)
+{
+    PyObject *log_writer;
+
+    if (!PyArg_ParseTuple (args, "O", &log_writer)) return NULL;
+
+    if (!PyCallable_Check (log_writer)) {
+        PyErr_SetString (PyExc_TypeError, "first argument must be callable");
+        return NULL;
+    }
+
+    pyg_log_set_writer_func (log_writer);
+
+    Py_RETURN_NONE;
+}
+
 static PyObject *
 pyg_signal_new (PyObject *self, PyObject *args)
 {
@@ -1067,6 +1086,8 @@ static PyMethodDef _gi_functions[] = {
     { "list_properties", pyg_object_class_list_properties, METH_VARARGS },
     { "new", (PyCFunction)pyg_object_new, METH_VARARGS | METH_KEYWORDS },
     { "add_emission_hook", (PyCFunction)pyg_add_emission_hook, METH_VARARGS },
+    { "log_set_writer_func", (PyCFunction)_wrap_pyg_log_set_writer_func,
+      METH_VARARGS },
     { "_install_metaclass", (PyCFunction)pyg__install_metaclass, METH_O },
     { "_gvalue_get", (PyCFunction)pyg__gvalue_get, METH_O },
     { "_gvalue_get_type", (PyCFunction)pyg__gvalue_get_type, METH_O },

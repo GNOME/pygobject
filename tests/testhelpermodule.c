@@ -752,6 +752,18 @@ _wrap_test_to_unichar_conv (PyObject *self, PyObject *args)
     return PyLong_FromLong (result);
 }
 
+static PyObject *
+_wrap_log_message (PyObject *self, PyObject *args)
+{
+    char *s;
+
+    if (!PyArg_ParseTuple (args, "s", &s)) return NULL;
+
+    g_message ("%s", s);
+
+    Py_RETURN_NONE;
+}
+
 static PyMethodDef testhelper_functions[] = {
     { "force_g_object_ref", (PyCFunction)_wrap_force_g_object_ref,
       METH_VARARGS },
@@ -762,6 +774,7 @@ static PyMethodDef testhelper_functions[] = {
     { "get_test_thread", (PyCFunction)_wrap_get_test_thread, METH_NOARGS },
     { "test_to_unichar_conv", (PyCFunction)_wrap_test_to_unichar_conv,
       METH_VARARGS },
+    { "log_message", (PyCFunction)_wrap_log_message, METH_VARARGS },
     { "get_unknown", (PyCFunction)_wrap_get_unknown, METH_NOARGS },
     { "create_test_type", (PyCFunction)_wrap_create_test_type, METH_NOARGS },
     { "test_state_ensure_release",
