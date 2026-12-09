@@ -154,9 +154,20 @@ def threads_init():
     )
 
 
+class LogField(GLib.LogField):
+    def value_as_string(self) -> str | bytes:
+        """The log value, as a string
+
+        The ``value`` field contains a pointer value. This function makes
+        it easy to obtain the actual string value
+        """
+        return _gi.log_field_value_as_string(self)
+
+
 __all__ += [
     "Error",
     "GError",
+    "LogField",
     "Pid",
     "spawn_async",
     "threads_init",

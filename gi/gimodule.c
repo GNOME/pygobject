@@ -852,6 +852,32 @@ pyg_add_emission_hook (PyGObject *self, PyObject *args)
 }
 
 static PyObject *
+pyg_log_field_value_as_string (PyObject *self, PyObject *args)
+{
+    PyObject *py_log_field;
+    GLogField *field;
+    PyObject *log_field_type = pygi_type_import_by_name ("GLib", "LogField");
+
+    if (!log_field_type) return NULL;
+
+    if (!PyArg_ParseTuple (args, "O!", log_field_type, &py_log_field)) {
+        Py_DECREF (log_field_type);
+        return NULL;
+    }
+
+    Py_DECREF (log_field_type);
+
+    field = ((PyGIStruct *)py_log_field)->base.pointer;
+
+    if (field->length == -1) return PyUnicode_FromString (field->value);
+
+    if (field->length > 0)
+        return PyBytes_FromStringAndSize (field->value, field->length);
+
+    return PyUnicode_FromString ("");
+}
+
+static PyObject *
 pyg_signal_new (PyObject *self, PyObject *args)
 {
     gchar *signal_name;
@@ -1067,6 +1093,8 @@ static PyMethodDef _gi_functions[] = {
     { "list_properties", pyg_object_class_list_properties, METH_VARARGS },
     { "new", (PyCFunction)pyg_object_new, METH_VARARGS | METH_KEYWORDS },
     { "add_emission_hook", (PyCFunction)pyg_add_emission_hook, METH_VARARGS },
+    { "log_field_value_as_string", (PyCFunction)pyg_log_field_value_as_string,
+      METH_VARARGS },
     { "_install_metaclass", (PyCFunction)pyg__install_metaclass, METH_O },
     { "_gvalue_get", (PyCFunction)pyg__gvalue_get, METH_O },
     { "_gvalue_get_type", (PyCFunction)pyg__gvalue_get_type, METH_O },
