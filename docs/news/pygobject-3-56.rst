@@ -22,7 +22,7 @@ Slots
 
 Slots (``__slots__``) have never been officially supported in PyGObject, even though it worked in some cases.
 With the new wrapping model (see below), using ``__slots__`` can cause issues.
-PyGObject now emits a warning when ``__slots__`` is used in classes derived from GObject.
+PyGObject now removes ``__slots__`` from classes derived from GObject and emits a warning.
 
 Shallow wrapper objects
 -----------------------
