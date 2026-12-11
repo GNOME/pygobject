@@ -853,6 +853,20 @@ pyg_add_emission_hook (PyGObject *self, PyObject *args)
 }
 
 
+PyDoc_STRVAR (
+    pyg_log_set_writer_func_doc,
+    "log_set_writer_func(log_writer)\n"
+    "--\n\n"
+    "log_set_writer_func(log_writer: typing.Callable[[int, dict[str, "
+    "str|bytes], bool]]) -> None\n"
+    ":param callable log_writer: A log writer callback function\n"
+    "\n"
+    "Set a log writer. The writer should have a signature:\n\n"
+    "    my_logger(log_level: int, fields: dict[str, str|bytes]) -> bool\n\n"
+    "fields are using Systemd log field names, as described in "
+    "https://docs.gtk.org/glib/func.log_structured.html."
+    "The log writer is only applicable for structured logging.");
+
 static PyObject *
 _wrap_pyg_log_set_writer_func (PyObject *self, PyObject *args)
 {
@@ -1087,7 +1101,7 @@ static PyMethodDef _gi_functions[] = {
     { "new", (PyCFunction)pyg_object_new, METH_VARARGS | METH_KEYWORDS },
     { "add_emission_hook", (PyCFunction)pyg_add_emission_hook, METH_VARARGS },
     { "log_set_writer_func", (PyCFunction)_wrap_pyg_log_set_writer_func,
-      METH_VARARGS },
+      METH_VARARGS, pyg_log_set_writer_func_doc },
     { "_install_metaclass", (PyCFunction)pyg__install_metaclass, METH_O },
     { "_gvalue_get", (PyCFunction)pyg__gvalue_get, METH_O },
     { "_gvalue_get_type", (PyCFunction)pyg__gvalue_get_type, METH_O },
