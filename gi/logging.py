@@ -21,7 +21,6 @@ import logging
 
 from gi.repository import GLib
 
-logger = logging.getLogger("gi")
 _logging_enabled = False
 
 
@@ -29,7 +28,7 @@ def configure():
     """Configure PyGobjects log writer as default log writer for GLib"""
     global _logging_enabled
     if _logging_enabled:
-        logger.warning("GLib logger has been configured already")
+        logging.getLogger(__name__).error("GLib logger has been configured already")
         return
 
     _logging_enabled = True
@@ -44,11 +43,23 @@ def configure():
     }
 
     def log_writer_func(log_level: GLib.LogLevelFlags, fields: dict[str, str | bytes]):
-        logger.log(
-            convert_log_level[log_level],
-            fields.get("MESSAGE", f"No message provided: {fields}"),
-            extra=fields,
+        glib_domain = fields.get("GLIB_DOMAIN")
+        if glib_domain == "PyGObject":
+            name = "gi"
+        else:
+            name = f"gi.repository.{glib_domain or '?'}"
+
+        record = logging.getLogRecordFactory()(
+            name=name,
+            level=convert_log_level.get(log_level, logging.NOTSET),
+            pathname=fields.get("CODE_FILE", "???").strip("./"),
+            lineno=int(fields.get("CODE_LINE", "0")),
+            msg=fields.get("MESSAGE", f"No message provided: {fields}"),
+            args={},
+            exc_info=None,
+            func=fields.get("CODE_FUNC"),
         )
+        logging.getLogger(name).handle(record)
         return GLib.LogWriterOutput.HANDLED
 
     GLib.log_set_writer_func(log_writer_func)
