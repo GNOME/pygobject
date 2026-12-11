@@ -18,11 +18,6 @@ PyGObject offers two primary ways to implement asynchronous programming:
 Asynchronous Programming with ``asyncio``
 -----------------------------------------
 
-.. attention::
-   Asyncio support for PyGObject is **experimental**. Feel free
-   to explore its integration, but note that the API is subject to change as
-   potential issues are addressed.
-
 Overview of `asyncio` Integration
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -37,36 +32,44 @@ syntax within Python coroutines.
 Event Loop Integration
 ~~~~~~~~~~~~~~~~~~~~~~
 
-To use the :mod:`asyncio` event loop with GLib, set up the GLib-based event loop
-policy:
+To use the :mod:`asyncio` event loop with GLib, use the GLib-based event loop
+policy as a context manager [#ctx_manager]_:
 
 .. code-block:: python
 
     import asyncio
     from gi.events import GLibEventLoopPolicy
 
-    # Set up the GLib event loop
-    policy = GLibEventLoopPolicy()
-    asyncio.set_event_loop_policy(policy)
+    # Create "app" here
 
-Now, fetch the event loop and submit tasks:
+    policy = GLibEventLoopPolicy()
+
+    with policy:
+        app.run()
+
+The Python event loop will be started together with the GLib MainLoop. The
+normal :mod:`asyncio` routines to create tasks work at that point:
 
 .. code-block:: python
-
-    loop = policy.get_event_loop()
-
 
     async def do_some_work():
         await asyncio.sleep(2)
         print("Done working!")
 
 
-    task = loop.create_task(do_some_work())
+    task = asyncio.create_task(do_some_work())
 
 .. note::
 
     Keep a reference to the tasks you create, as :mod:`asyncio` only
     maintains weak references to them.
+    See also :func:`Gio.Application.create_asyncio_task`.
+
+The :class:`gi.events.GLibEventLoopPolicy` and :class:`gi.events.GLibEventLoop`
+classes provide more APIs to work directly with the event loop and create new
+ones.
+For example :func:`GLibEventLoopPolicy.new_event_loop` provides a convenient
+way to correctly create a thread specific event loop.
 
 Gio Asynchronous Function Integration
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -77,9 +80,6 @@ This allows you to use ``await`` and cancel operations from within a coroutine.
 
 .. code-block:: python
 
-    loop = policy.get_event_loop()
-
-
     async def list_files():
         f = Gio.file_new_for_path("/")
         for info in await f.enumerate_children_async(
@@ -88,7 +88,7 @@ This allows you to use ``await`` and cancel operations from within a coroutine.
             print(info.get_display_name())
 
 
-    task = loop.create_task(list_files())
+    task = asyncio.create_task(list_files())
 
 Example: Download Window with Async Feedback
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -109,6 +109,8 @@ Key Considerations
 * Prefer starting your application using
   :obj:`Gio.Application` or :obj:`Gtk.Application` instead of
   :func:`asyncio.run`, which is incompatible.
+* Take care of the task lifecycle and ensure that exceptions raised in tasks
+  are not silent. Consider using :func:`Gio.Application.create_asyncio_task`.
 
 Asynchronous Programming with Callbacks
 ---------------------------------------
@@ -169,3 +171,9 @@ After handling the result, call :meth:`Gio.Cancellable.reset` to prepare the
 "Load" button can be clicked again to initiate another task. The application
 enforces that only one operation is active at a time by disabling the "Load"
 button during an ongoing task using :meth:`Gtk.Widget.set_sensitive`.
+
+.. rubric:: Footnotes
+
+.. [#ctx_manager] Before pygobject 3.55.3 the GLibEventLoopPolicy needed to
+                  be registered using :meth:`asyncio.set_event_loop_policy`.
+                  However Python 3.16 removed this API.

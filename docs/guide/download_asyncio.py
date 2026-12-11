@@ -82,9 +82,9 @@ class Application(Gtk.Application):
 
 
 def main():
-    asyncio.set_event_loop_policy(GLibEventLoopPolicy())
     app = Application()
-    app.run()
+    with GLibEventLoopPolicy():
+        app.run()
 
 
 if __name__ == "__main__":
