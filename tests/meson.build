@@ -12,7 +12,7 @@ helper_sources = [
 
 helperext = python.extension_module('testhelper', helper_sources,
   dependencies : [python_dep, glib_dep, gobject_dep, pythoncapi_compat_dep],
-  c_args: pyext_c_args + main_c_args,
+  c_args: pyext_c_args + main_c_args + ['-DG_LOG_DOMAIN="testhelper"'],
   include_directories: include_directories(join_paths('..', 'gi'))
 )
 

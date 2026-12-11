@@ -15,6 +15,7 @@ def test_logging(caplog):
     record = caplog.records[0]
 
     assert record.levelno == logging.INFO
+    assert record.name == "gi.repository.testhelper"
     assert record.message == "This is a call"
 
 
