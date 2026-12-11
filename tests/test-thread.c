@@ -48,6 +48,19 @@ test_thread_emit_signal (TestThread *self)
 }
 
 static void
+test_thread_set_property (GObject *object, guint property_id,
+                          const GValue *value, GParamSpec *pspec)
+{
+    if (property_id != 1) {
+        G_OBJECT_WARN_INVALID_PROPERTY_ID (object, property_id, pspec);
+        return;
+    }
+    if (g_value_get_boolean (value))
+        g_thread_join (
+            g_thread_new ("setter", (GThreadFunc)other_thread_cb, object));
+}
+
+static void
 test_thread_init (TestThread *self)
 {
 }
@@ -55,6 +68,13 @@ test_thread_init (TestThread *self)
 static void
 test_thread_class_init (TestThreadClass *klass)
 {
+    GObjectClass *object_class = G_OBJECT_CLASS (klass);
+    object_class->set_property = test_thread_set_property;
+    g_object_class_install_property (
+        object_class, 1,
+        g_param_spec_boolean ("emit-and-wait", NULL, NULL, FALSE,
+                              G_PARAM_WRITABLE));
+
     test_thread_signals[SIGNAL_EMIT_SIGNAL] = g_signal_new (
         "emit-signal", G_TYPE_FROM_CLASS (klass), G_SIGNAL_RUN_LAST,
         G_STRUCT_OFFSET (TestThreadClass, emit_signal), NULL, NULL,

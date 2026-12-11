@@ -410,16 +410,18 @@ pygi_set_property_value (PyGObject *instance, GParamSpec *pspec,
             return -1;
         }
         g_value_set_uint (&value, u);
-        g_object_set_property (instance->obj, pspec->name, &value);
-        g_value_unset (&value);
-        return 0;
+        ret_value = 0;
+    } else {
+        ret_value =
+            pygi_set_gvalue_for_pspec (&value, pspec, py_value, &arg_cleanup);
     }
 
-    ret_value =
-        pygi_set_gvalue_for_pspec (&value, pspec, py_value, &arg_cleanup);
-
     if (ret_value == 0) {
-        g_object_set_property (instance->obj, pspec->name, &value);
+        GObject *obj = instance->obj;
+        /* The setter may wait for a Python callback on another thread. */
+        Py_BEGIN_ALLOW_THREADS;
+        g_object_set_property (obj, pspec->name, &value);
+        Py_END_ALLOW_THREADS;
         g_value_unset (&value);
     } else {
         /* If we already have an error set, don't override it,

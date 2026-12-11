@@ -1,9 +1,34 @@
+import os
+import subprocess
+import sys
 import unittest
 import pytest
 
 from gi.repository import GLib
 
 import testhelper
+
+
+def _set_property_and_wait():
+    obj = testhelper.get_test_thread()
+    callbacks = []
+    obj.connect("from-thread", lambda *_: callbacks.append(True))
+    obj.set_property("emit-and-wait", True)
+    assert callbacks == [True]
+
+
+def test_set_property_releases_gil():
+    # A setter holding the GIL would wait forever for the Python callback.
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "from test_thread import _set_property_and_wait as f; f()",
+        ],
+        env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)},
+        timeout=10,
+        check=True,
+    )
 
 
 class TestThread(unittest.TestCase):
