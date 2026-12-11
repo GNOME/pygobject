@@ -35,41 +35,8 @@ now be able to really run in parallel.
 This example uses a Python thread to execute code in the background
 while still showing feedback on the progress in a window.
 
-.. code:: python
-
-    import threading
-    import time
-    import gi
-
-    gi.require_version('Gtk', '4.0')
-    from gi.repository import GLib, Gtk, GObject
-
-
-    class Application(Gtk.Application):
-
-        def do_activate(self):
-            window = Gtk.ApplicationWindow(application=self)
-            self.progress = Gtk.ProgressBar(show_text=True)
-
-            window.set_child(self.progress)
-            window.present()
-
-            thread = threading.Thread(target=self.example_target, daemon=True)
-            thread.start()
-
-        def update_progress(self, i):
-            self.progress.pulse()
-            self.progress.set_text(str(i))
-
-        def example_target(self):
-            for i in range(50):
-                GLib.idle_add(self.update_progress, i)
-                time.sleep(0.2)
-
-
-    app = Application()
-    app.run()
-
+.. literalinclude:: threading_.py
+   :language: python
 
 The example shows a simple window containing a progress bar. After everything
 is set up it constructs a Python thread, passes it a function to execute,
@@ -83,6 +50,16 @@ takes the ``update_progress()`` function and arguments that will get passed to
 the function and asks the main loop to schedule its execution in the main
 thread. This is needed because GTK isn't thread safe; only one thread, the
 main thread, is allowed to call GTK code at all times.
+
+
+Using :mod:`asyncio` within threads
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+It is also possible to use asyncio in threads in the same way as in the
+main thread. The above example can be modified to use :mod:`asyncio`.
+
+.. literalinclude:: threading_asyncio.py
+   :language: python
 
 
 Threads: FAQ

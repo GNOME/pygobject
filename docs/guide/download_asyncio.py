@@ -4,7 +4,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gio, GLib, Gtk
-from gi.events import GLibEventLoopPolicy
+from gi.events import GLibEventLoop
 
 
 class DownloadWindow(Gtk.ApplicationWindow):
@@ -82,9 +82,9 @@ class Application(Gtk.Application):
 
 
 def main():
-    asyncio.set_event_loop_policy(GLibEventLoopPolicy())
     app = Application()
-    app.run()
+    with GLibEventLoop():
+        app.run()
 
 
 if __name__ == "__main__":
