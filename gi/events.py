@@ -33,6 +33,7 @@ import warnings
 from collections.abc import Mapping
 from contextlib import contextmanager
 from . import _ossighelper
+from .overrides import deprecated
 
 from gi.repository import GLib
 
@@ -834,6 +835,7 @@ with _ignore_asyncio_policy_deprecations():
     _iscoroutinefunction = getattr(coroutines, "iscoroutinefunction", lambda _: False)
 
 
+@deprecated("Use GLibEventLoop as a context manager")
 class GLibEventLoopPolicy(AbstractEventLoopPolicy):
     """An asyncio event loop policy that runs the GLib main loop.
 
