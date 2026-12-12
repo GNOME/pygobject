@@ -34,6 +34,7 @@ from collections.abc import Mapping
 from contextlib import contextmanager
 from . import _ossighelper
 
+from gi import PyGIDeprecationWarning
 from gi.repository import GLib
 
 try:
@@ -836,8 +837,9 @@ with _ignore_asyncio_policy_deprecations():
 class GLibEventLoopPolicy(AbstractEventLoopPolicy):
     """An asyncio event loop policy that runs the GLib main loop.
 
-    NOTE: Python 3.16 is removing the concept of the event loop policy.
-    FIXME: say what to do in the future
+    This class is deprecated. Python 3.16 is removing the concept of the
+    event loop policy. This class will be removed when Python 3.16 is the
+    lowest supported Python version for PyGObject.
 
     The policy allows creating a new EventLoop for threads other than the main
     thread. For the main thread, you can use get_event_loop() to retrieve the
@@ -860,6 +862,12 @@ class GLibEventLoopPolicy(AbstractEventLoopPolicy):
 
     def __init__(self):
         self.__orig_policy = None
+
+        warnings.warn(
+            "GLibEventLoopPolicy is deprecated; use GLibEventLoop as a context manager instead",
+            PyGIDeprecationWarning,
+            stacklevel=2,
+        )
 
     def get_event_loop(self):
         """Get the event loop for the current context.
