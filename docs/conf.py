@@ -8,7 +8,7 @@ extensions = [
 intersphinx_mapping = {
     "python": ("https://docs.python.org/3", None),
     "cairo": ("https://pycairo.readthedocs.io/en/latest", None),
-    "apidocs": (
+    "api": (
         "https://api.pygobject.gnome.org/",
         None,
     ),

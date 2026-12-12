@@ -11,3 +11,4 @@ API Reference
     flags_enums
     gobject
     error_handling
+    logging
