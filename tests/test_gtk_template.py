@@ -812,7 +812,7 @@ def test_finalization_of_custom_child_objects():
     box.remove(custom_box)
 
     del custom_box
-    _gc_collect()
+    _gc_collect(4)
 
     assert "CustomBox -> PyObject finalized" in finalized
     assert "CustomBox -> GObject finalized" in finalized
@@ -875,7 +875,7 @@ def test_template_callback_does_not_block_widget_dispose():
 
     weak = MyWidget().weak_ref()
 
-    _gc_collect()
+    _gc_collect(4)
 
     assert weak() is None
 
@@ -907,11 +907,12 @@ def test_template_callback_with_object_does_not_block_widget_dispose():
 
     weak = MyWidget().weak_ref()
 
-    _gc_collect()
+    _gc_collect(4)
 
     assert weak() is None
 
 
-def _gc_collect():
-    gc.collect()
-    gc.collect()  # One more for PyPy
+def _gc_collect(runs=2):
+    # Run GC multiple times to make sure PyPy cleans up properly
+    for _ in range(runs):
+        gc.collect()
