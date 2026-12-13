@@ -1,3 +1,8 @@
+3.58.2 - 2026-12-13
+-------------------
+
+* (backport) Release the GIL while setting GObject properties :mr:`594`
+
 3.58.1 - 2026-10-09
 -------------------
 
