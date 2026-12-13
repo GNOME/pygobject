@@ -812,6 +812,7 @@ def test_finalization_of_custom_child_objects():
     box.remove(custom_box)
 
     del custom_box
+    _gc_collect()
 
     assert "CustomBox -> PyObject finalized" in finalized
     assert "CustomBox -> GObject finalized" in finalized
