@@ -764,6 +764,29 @@ _wrap_log_message (PyObject *self, PyObject *args)
     Py_RETURN_NONE;
 }
 
+static PyObject *
+_wrap_log_message_with_bytes (PyObject *self, PyObject *args)
+{
+    GLogField fields[] = {
+        { .key = "MESSAGE", .value = NULL, .length = 0 },
+        { .key = "CODE_FILE", .value = "testhelpermodule.c", .length = 18 },
+        { .key = "CODE_FUNC",
+          .value = "\xe2\x28\xa1",
+          .length = 3 },  // invalid utf-8 string
+    };
+    char *s;
+
+    if (!PyArg_ParseTuple (args, "s", &s)) return NULL;
+
+    fields[0].value = s;
+    fields[0].length = strlen (s);
+
+    g_log_structured_array (G_LOG_LEVEL_MESSAGE, fields,
+                            G_N_ELEMENTS (fields));
+
+    Py_RETURN_NONE;
+}
+
 static PyMethodDef testhelper_functions[] = {
     { "force_g_object_ref", (PyCFunction)_wrap_force_g_object_ref,
       METH_VARARGS },
@@ -775,6 +798,8 @@ static PyMethodDef testhelper_functions[] = {
     { "test_to_unichar_conv", (PyCFunction)_wrap_test_to_unichar_conv,
       METH_VARARGS },
     { "log_message", (PyCFunction)_wrap_log_message, METH_VARARGS },
+    { "log_message_with_bytes", (PyCFunction)_wrap_log_message_with_bytes,
+      METH_VARARGS },
     { "get_unknown", (PyCFunction)_wrap_get_unknown, METH_NOARGS },
     { "create_test_type", (PyCFunction)_wrap_create_test_type, METH_NOARGS },
     { "test_state_ensure_release",

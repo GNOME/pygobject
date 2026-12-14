@@ -58,7 +58,7 @@ def configure():
         record = logging.getLogRecordFactory()(
             name=name,
             level=convert_log_level.get(log_level, logging.NOTSET),
-            pathname=fields.get("CODE_FILE", "???").strip("./"),
+            pathname=str(fields.get("CODE_FILE", "???")).strip("./"),
             lineno=int(fields.get("CODE_LINE", "0")),
             msg=fields.get("MESSAGE", f"No message provided: {fields}"),
             args={},

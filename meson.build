@@ -168,7 +168,7 @@ else
   main_c_args = cc.get_supported_arguments(main_c_args)
 endif
 
-pyext_c_args = ['-DPY_SSIZE_T_CLEAN']
+pyext_c_args = ['-DPY_SSIZE_T_CLEAN', '-DG_LOG_USE_STRUCTURED=1']
 
 cdata = configuration_data()
 
