@@ -32,9 +32,9 @@ def test_log_message_with_bytes(caplog):
     record = caplog.records[0]
 
     assert record.levelno == logging.INFO
-    assert record.message == "b'Just a log message'"
+    assert record.message == "Just a log message"
     assert record.funcName == b"\xe2(\xa1"
-    assert record.filename == "b'testhelpermodule.c'"
+    assert record.filename == "testhelpermodule.c"
 
 
 def test_gi_log_field_value_as_string():

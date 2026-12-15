@@ -857,6 +857,7 @@ pyg_log_field_value_as_string (PyObject *self, PyObject *args)
     PyObject *py_log_field;
     GLogField *field;
     PyObject *log_field_type = pygi_type_import_by_name ("GLib", "LogField");
+    PyObject *value;
 
     if (!log_field_type) return NULL;
 
@@ -871,10 +872,17 @@ pyg_log_field_value_as_string (PyObject *self, PyObject *args)
 
     if (field->length == -1) return PyUnicode_FromString (field->value);
 
-    if (field->length > 0)
-        return PyBytes_FromStringAndSize (field->value, field->length);
+    if (field->length == 0) return PyUnicode_FromString ("");
 
-    return PyUnicode_FromString ("");
+    value = PyUnicode_FromStringAndSize (field->value, field->length);
+    if (value != NULL) return value;
+
+    if (PyErr_ExceptionMatches (PyExc_UnicodeDecodeError)) {
+        PyErr_Clear ();
+        return PyBytes_FromStringAndSize (field->value, field->length);
+    }
+
+    return NULL;
 }
 
 static PyObject *
