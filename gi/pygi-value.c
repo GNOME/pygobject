@@ -288,8 +288,15 @@ pyg_type_lookup (GType type)
 
     /* Otherwise do recursive type lookup */
     do {
-        if (marshal_helper == MARSHAL_HELPER_IMPORT_DONE)
-            pygi_type_import_by_g_type (ptype);
+        if (marshal_helper == MARSHAL_HELPER_NONE) {
+            /* Import the module on first lookup, overrides may register
+             * custom marshallers. This is best effort, ignore failures. */
+            PyObject *py_type = pygi_type_import_by_g_type (ptype);
+            if (py_type == NULL)
+                PyErr_Clear ();
+            else
+                Py_DECREF (py_type);
+        }
 
         if ((tm = g_type_get_qdata (ptype, pyg_type_marshal_key)) != NULL)
             break;
