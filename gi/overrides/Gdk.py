@@ -39,6 +39,95 @@ try:
 except (ValueError, ImportError):
     pass
 
+
+# Introduced since Gtk-3.0
+class RGBA(Gdk.RGBA):
+    def __init__(self, red=1.0, green=1.0, blue=1.0, alpha=1.0):
+        Gdk.RGBA.__init__(self)
+        self.red = red
+        self.green = green
+        self.blue = blue
+        self.alpha = alpha
+
+    def __eq__(self, other):
+        if not isinstance(other, Gdk.RGBA):
+            return False
+        return self.equal(other)
+
+    # This is required (even when __eq__ is defined) in order
+    # for != operator to work as expected
+    def __ne__(self, other):
+        return not self == other
+
+    def __repr__(self):
+        return f"Gdk.RGBA(red={self.red:f}, green={self.green:f}, blue={self.blue:f}, alpha={self.alpha:f})"
+
+    def __iter__(self):
+        """Iterator which allows easy conversion to tuple and list types."""
+        yield self.red
+        yield self.green
+        yield self.blue
+        yield self.alpha
+
+    if GDK3:
+
+        def to_color(self):
+            """Converts this RGBA into a Color instance which excludes alpha."""
+            return Color(
+                int(self.red * Color.MAX_VALUE),
+                int(self.green * Color.MAX_VALUE),
+                int(self.blue * Color.MAX_VALUE),
+            )
+
+        @classmethod
+        def from_color(cls, color):
+            """Returns a new RGBA instance given a Color instance."""
+            return cls(color.red_float, color.green_float, color.blue_float)
+
+
+RGBA = override(RGBA)
+__all__.append("RGBA")
+
+
+if GDK4:
+    from gi.repository import Gio
+
+    class FileList(Gdk.FileList):
+        if hasattr(Gdk.FileList, "new_from_list"):
+
+            def __new__(cls, files):
+                files_list = []
+                if isinstance(files, (tuple, list)):
+                    for f in files:
+                        if isinstance(f, Gio.File):
+                            files_list.append(f)
+                        else:
+                            raise TypeError(
+                                "Constructor requires a list or tuple of Gio.File instances"
+                            )
+                else:
+                    raise TypeError(
+                        "Constructor requires a list or tuple of Gio.File instances"
+                    )
+                return Gdk.FileList.new_from_list(files)
+
+        def __iter__(self):
+            return iter(self.get_files())
+
+        def __len__(self):
+            return len(self.get_files())
+
+        def __getitem__(self, index):
+            return self.get_files()[index]
+
+    FileList = override(FileList)
+    __all__.append("FileList")
+
+    if not hasattr(Gdk.PaintableFlags, "SIZE"):
+        Gdk.PaintableFlags.SIZE = getattr(Gdk.PaintableFlags, "STATIC_SIZE")
+        Gdk.PaintableFlags.CONTENTS = getattr(Gdk.PaintableFlags, "STATIC_CONTENTS")
+
+
 if GDK3:
     # Gdk.Color was deprecated since 3.14 and dropped in Gtk-4.0
     class Color(Gdk.Color):
@@ -94,57 +183,6 @@ if GDK3:
     Color = override(Color)
     __all__.append("Color")
 
-
-# Introduced since Gtk-3.0
-class RGBA(Gdk.RGBA):
-    def __init__(self, red=1.0, green=1.0, blue=1.0, alpha=1.0):
-        Gdk.RGBA.__init__(self)
-        self.red = red
-        self.green = green
-        self.blue = blue
-        self.alpha = alpha
-
-    def __eq__(self, other):
-        if not isinstance(other, Gdk.RGBA):
-            return False
-        return self.equal(other)
-
-    # This is required (even when __eq__ is defined) in order
-    # for != operator to work as expected
-    def __ne__(self, other):
-        return not self == other
-
-    def __repr__(self):
-        return f"Gdk.RGBA(red={self.red:f}, green={self.green:f}, blue={self.blue:f}, alpha={self.alpha:f})"
-
-    def __iter__(self):
-        """Iterator which allows easy conversion to tuple and list types."""
-        yield self.red
-        yield self.green
-        yield self.blue
-        yield self.alpha
-
-    if GDK3:
-
-        def to_color(self):
-            """Converts this RGBA into a Color instance which excludes alpha."""
-            return Color(
-                int(self.red * Color.MAX_VALUE),
-                int(self.green * Color.MAX_VALUE),
-                int(self.blue * Color.MAX_VALUE),
-            )
-
-        @classmethod
-        def from_color(cls, color):
-            """Returns a new RGBA instance given a Color instance."""
-            return cls(color.red_float, color.green_float, color.blue_float)
-
-
-RGBA = override(RGBA)
-__all__.append("RGBA")
-
-
-if GDK3:
     # Newer GTK/gobject-introspection (3.17.x) include GdkRectangle in the
     # typelib. See https://bugzilla.gnome.org/show_bug.cgi?id=748832 and
     # https://bugzilla.gnome.org/show_bug.cgi?id=748833
@@ -163,8 +201,6 @@ if GDK3:
         __all__.append("rectangle_intersect")
         __all__.append("rectangle_union")
 
-if GDK3:
-
     class Window(Gdk.Window):
         def __new__(cls, parent, attributes, attributes_mask):
             # Gdk.Window had to be made abstract,
@@ -180,7 +216,6 @@ if GDK3:
     Window = override(Window)
     __all__.append("Window")
 
-if GDK3:
     Gdk.EventType._2BUTTON_PRESS = getattr(Gdk.EventType, "2BUTTON_PRESS")
     Gdk.EventType._3BUTTON_PRESS = getattr(Gdk.EventType, "3BUTTON_PRESS")
 
@@ -369,44 +404,7 @@ if GDK3:
     Gdk.Atom.__str__ = _gdk_atom_str
     Gdk.Atom.__repr__ = _gdk_atom_repr
 
-
-if GDK4:
-    from gi.repository import Gio
-
-    class FileList(Gdk.FileList):
-        if hasattr(Gdk.FileList, "new_from_list"):
-
-            def __new__(cls, files):
-                files_list = []
-                if isinstance(files, (tuple, list)):
-                    for f in files:
-                        if isinstance(f, Gio.File):
-                            files_list.append(f)
-                        else:
-                            raise TypeError(
-                                "Constructor requires a list or tuple of Gio.File instances"
-                            )
-                else:
-                    raise TypeError(
-                        "Constructor requires a list or tuple of Gio.File instances"
-                    )
-                return Gdk.FileList.new_from_list(files)
-
-        def __iter__(self):
-            return iter(self.get_files())
-
-        def __len__(self):
-            return len(self.get_files())
-
-        def __getitem__(self, index):
-            return self.get_files()[index]
-
-    FileList = override(FileList)
-    __all__.append("FileList")
-
-
-# constants
-if GDK3:
+    # constants
     SELECTION_PRIMARY = Gdk.atom_intern("PRIMARY", True)
     __all__.append("SELECTION_PRIMARY")
 
@@ -455,13 +453,7 @@ if GDK3:
     SELECTION_TYPE_STRING = Gdk.atom_intern("STRING", True)
     __all__.append("SELECTION_TYPE_STRING")
 
+    if get_option("legacy_autoinit"):
+        import sys
 
-if GDK4 and not hasattr(Gdk.PaintableFlags, "SIZE"):
-    Gdk.PaintableFlags.SIZE = getattr(Gdk.PaintableFlags, "STATIC_SIZE")
-    Gdk.PaintableFlags.CONTENTS = getattr(Gdk.PaintableFlags, "STATIC_CONTENTS")
-
-
-if GDK3 and get_option("legacy_autoinit"):
-    import sys
-
-    initialized, argv = Gdk.init_check(sys.argv)
+        initialized, argv = Gdk.init_check(sys.argv)
