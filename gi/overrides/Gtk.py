@@ -121,8 +121,6 @@ class Widget(Gtk.Widget):
             super().freeze_child_notify()
             return _FreezeNotifyManager(self)
 
-    if GTK3:
-
         def drag_dest_set_target_list(self, target_list):
             if (target_list is not None) and (
                 not isinstance(target_list, Gtk.TargetList)
@@ -130,16 +128,12 @@ class Widget(Gtk.Widget):
                 target_list = Gtk.TargetList.new(_construct_target_list(target_list))
             super().drag_dest_set_target_list(target_list)
 
-    if GTK3:
-
         def drag_source_set_target_list(self, target_list):
             if (target_list is not None) and (
                 not isinstance(target_list, Gtk.TargetList)
             ):
                 target_list = Gtk.TargetList.new(_construct_target_list(target_list))
             super().drag_source_set_target_list(target_list)
-
-    if GTK3:
 
         def style_get_property(self, property_name, value=None):
             if value is None:
@@ -447,17 +441,6 @@ if GTK3:
     UIManager = override(UIManager)
     __all__.append("UIManager")
 
-
-class ComboBox(Gtk.ComboBox, Container):
-    get_active_iter = strip_boolean_result(Gtk.ComboBox.get_active_iter)
-
-
-ComboBox = override(ComboBox)
-__all__.append("ComboBox")
-
-
-if GTK3:
-
     class Box(Gtk.Box):
         __init__ = deprecated_init(
             Gtk.Box.__init__,
@@ -467,9 +450,6 @@ if GTK3:
 
     Box = override(Box)
     __all__.append("Box")
-
-
-if GTK3:
 
     class SizeGroup(Gtk.SizeGroup):
         __init__ = deprecated_init(
@@ -482,9 +462,6 @@ if GTK3:
     SizeGroup = override(SizeGroup)
     __all__.append("SizeGroup")
 
-
-if GTK3:
-
     class MenuItem(Gtk.MenuItem):
         __init__ = deprecated_init(
             Gtk.MenuItem.__init__,
@@ -494,6 +471,14 @@ if GTK3:
 
     MenuItem = override(MenuItem)
     __all__.append("MenuItem")
+
+
+class ComboBox(Gtk.ComboBox, Container):
+    get_active_iter = strip_boolean_result(Gtk.ComboBox.get_active_iter)
+
+
+ComboBox = override(ComboBox)
+__all__.append("ComboBox")
 
 
 def _get_utf8_length(string):
@@ -550,6 +535,21 @@ class Builder(Gtk.Builder):
 Builder = override(Builder)
 __all__.append("Builder")
 
+
+class CssProvider(Gtk.CssProvider):
+    def load_from_data(self, text, length=-1):
+        if (Gtk.get_major_version(), Gtk.get_minor_version()) >= (4, 9):
+            if isinstance(text, bytes):
+                text = text.decode("utf-8")
+            super().load_from_data(text, length)
+        else:
+            if isinstance(text, str):
+                text = text.encode("utf-8")
+            super().load_from_data(text)
+
+
+CssProvider = override(CssProvider)
+__all__.append("CssProvider")
 
 # NOTE: This must come before any other Window/Dialog subclassing, to ensure
 # that we have a correct inheritance hierarchy.
@@ -702,9 +702,6 @@ if GTK3:
     MessageDialog = override(MessageDialog)
     __all__.append("MessageDialog")
 
-
-if GTK3:
-
     class ColorSelectionDialog(Gtk.ColorSelectionDialog):
         __init__ = deprecated_init(
             Gtk.ColorSelectionDialog.__init__,
@@ -725,9 +722,6 @@ if GTK3:
     FileChooserDialog = override(FileChooserDialog)
     __all__.append("FileChooserDialog")
 
-
-if GTK3:
-
     class FontSelectionDialog(Gtk.FontSelectionDialog):
         __init__ = deprecated_init(
             Gtk.FontSelectionDialog.__init__,
@@ -737,9 +731,6 @@ if GTK3:
 
     FontSelectionDialog = override(FontSelectionDialog)
     __all__.append("FontSelectionDialog")
-
-
-if GTK3:
 
     class RecentChooserDialog(Gtk.RecentChooserDialog):
         # Note, the "manager" keyword must work across the entire 3.x series because
@@ -770,19 +761,6 @@ class IconView(Gtk.IconView):
 
 IconView = override(IconView)
 __all__.append("IconView")
-
-
-if GTK3:
-
-    class ToolButton(Gtk.ToolButton):
-        __init__ = deprecated_init(
-            Gtk.ToolButton.__init__,
-            arg_names=("stock_id",),
-            category=PyGTKDeprecationWarning,
-        )
-
-    ToolButton = override(ToolButton)
-    __all__.append("ToolButton")
 
 
 class IMContext(Gtk.IMContext):
@@ -1444,21 +1422,17 @@ class TreeView(Gtk.TreeView, Container):
             category=PyGTKDeprecationWarning,
         )
 
-    get_path_at_pos = strip_boolean_result(Gtk.TreeView.get_path_at_pos)
-    get_visible_range = strip_boolean_result(Gtk.TreeView.get_visible_range)
-    get_dest_row_at_pos = strip_boolean_result(Gtk.TreeView.get_dest_row_at_pos)
-
-    if GTK3:
-
         def enable_model_drag_source(self, start_button_mask, targets, actions):
             target_entries = _construct_target_list(targets)
             super().enable_model_drag_source(start_button_mask, target_entries, actions)
 
-    if GTK3:
-
         def enable_model_drag_dest(self, targets, actions):
             target_entries = _construct_target_list(targets)
             super().enable_model_drag_dest(target_entries, actions)
+
+    get_path_at_pos = strip_boolean_result(Gtk.TreeView.get_path_at_pos)
+    get_visible_range = strip_boolean_result(Gtk.TreeView.get_visible_range)
+    get_dest_row_at_pos = strip_boolean_result(Gtk.TreeView.get_dest_row_at_pos)
 
     def scroll_to_cell(
         self, path, column=None, use_align=False, row_align=0.0, col_align=0.0
@@ -1537,6 +1511,20 @@ TreeSelection = override(TreeSelection)
 __all__.append("TreeSelection")
 
 
+class TreeModelFilter(Gtk.TreeModelFilter):
+    def set_visible_func(self, func, data=None):
+        super().set_visible_func(func, data)
+
+    def set_value(self, iter, column, value):
+        # Delegate to child model
+        iter = self.convert_iter_to_child_iter(iter)
+        self.get_model().set_value(iter, column, value)
+
+
+TreeModelFilter = override(TreeModelFilter)
+__all__.append("TreeModelFilter")
+
+
 if GTK3:
 
     class Button(Gtk.Button, Container):
@@ -1596,6 +1584,16 @@ if GTK3:
     LinkButton = override(LinkButton)
     __all__.append("LinkButton")
 
+    class ToolButton(Gtk.ToolButton):
+        __init__ = deprecated_init(
+            Gtk.ToolButton.__init__,
+            arg_names=("stock_id",),
+            category=PyGTKDeprecationWarning,
+        )
+
+    ToolButton = override(ToolButton)
+    __all__.append("ToolButton")
+
     class Label(Gtk.Label):
         __init__ = deprecated_init(
             Gtk.Label.__init__, arg_names=("label",), category=PyGTKDeprecationWarning
@@ -1605,8 +1603,9 @@ if GTK3:
     __all__.append("Label")
 
 
-class Adjustment(Gtk.Adjustment):
-    if GTK3:
+if GTK3:
+
+    class Adjustment(Gtk.Adjustment):
         _init = deprecated_init(
             Gtk.Adjustment.__init__,
             arg_names=(
@@ -1625,9 +1624,9 @@ class Adjustment(Gtk.Adjustment):
             stacklevel=3,
         )
 
-    def __init__(self, *args, **kwargs):
-        if GTK3:
+        def __init__(self, *args, **kwargs):
             self._init(*args, **kwargs)
+
             # The value property is set between lower and (upper - page_size).
             # Just in case lower, upper or page_size was still 0 when value
             # was set, we set it again here.
@@ -1635,7 +1634,10 @@ class Adjustment(Gtk.Adjustment):
                 self.set_value(kwargs["value"])
             elif len(args) >= 1:
                 self.set_value(args[0])
-        else:
+else:
+
+    class Adjustment(Gtk.Adjustment):
+        def __init__(self, *args, **kwargs):
             Gtk.Adjustment.__init__(self, *args, **kwargs)
 
             # The value property is set between lower and (upper - page_size).
@@ -1697,9 +1699,6 @@ if GTK3:
     ScrolledWindow = override(ScrolledWindow)
     __all__.append("ScrolledWindow")
 
-
-if GTK3:
-
     class HScrollbar(Gtk.HScrollbar):
         __init__ = deprecated_init(
             Gtk.HScrollbar.__init__,
@@ -1720,9 +1719,6 @@ if GTK3:
     VScrollbar = override(VScrollbar)
     __all__.append("VScrollbar")
 
-
-if GTK3:
-
     class Paned(Gtk.Paned):
         def pack1(self, child, resize=False, shrink=True):
             super().pack1(child, resize, shrink)
@@ -1732,9 +1728,6 @@ if GTK3:
 
     Paned = override(Paned)
     __all__.append("Paned")
-
-
-if GTK3:
 
     class Arrow(Gtk.Arrow):
         __init__ = deprecated_init(
@@ -1776,62 +1769,6 @@ if GTK3:
     Viewport = override(Viewport)
     __all__.append("Viewport")
 
-
-class TreeModelFilter(Gtk.TreeModelFilter):
-    def set_visible_func(self, func, data=None):
-        super().set_visible_func(func, data)
-
-    def set_value(self, iter, column, value):
-        # Delegate to child model
-        iter = self.convert_iter_to_child_iter(iter)
-        self.get_model().set_value(iter, column, value)
-
-
-TreeModelFilter = override(TreeModelFilter)
-__all__.append("TreeModelFilter")
-
-
-if GTK3 or GTK4:
-
-    class CssProvider(Gtk.CssProvider):
-        def load_from_data(self, text, length=-1):
-            if (Gtk.get_major_version(), Gtk.get_minor_version()) >= (4, 9):
-                if isinstance(text, bytes):
-                    text = text.decode("utf-8")
-                super().load_from_data(text, length)
-            else:
-                if isinstance(text, str):
-                    text = text.encode("utf-8")
-                super().load_from_data(text)
-
-    CssProvider = override(CssProvider)
-    __all__.append("CssProvider")
-
-if GTK4:
-
-    class CustomSorter(Gtk.CustomSorter):
-        @classmethod
-        def new(cls, sort_func, user_data=None):
-            if sort_func is not None:
-                compare_func = wrap_list_store_sort_func(sort_func)
-            else:
-                compare_func = None
-
-            return Gtk.CustomSorter.new(compare_func, user_data)
-
-        def set_sort_func(self, sort_func, user_data=None):
-            if sort_func is not None:
-                compare_func = wrap_list_store_sort_func(sort_func)
-            else:
-                compare_func = None
-
-            return super().set_sort_func(compare_func, user_data)
-
-    CustomSorter = override(CustomSorter)
-    __all__.append("CustomSorter")
-
-if GTK3:
-
     class Menu(Gtk.Menu):
         def popup(
             self, parent_menu_shell, parent_menu_item, func, data, button, activate_time
@@ -1849,7 +1786,6 @@ if GTK3:
     Menu = override(Menu)
     __all__.append("Menu")
 
-if GTK3:
     _Gtk_main_quit = Gtk.main_quit
 
     @override(Gtk.main_quit)
@@ -1879,10 +1815,32 @@ if GTK3:
         with get_event_loop(GLib.MainContext.default()).paused():
             return _Gtk_main_iteration_do(blocking)
 
-
-if GTK3:
     stock_lookup = strip_boolean_result(Gtk.stock_lookup)
     __all__.append("stock_lookup")
+
+if GTK4:
+
+    class CustomSorter(Gtk.CustomSorter):
+        @classmethod
+        def new(cls, sort_func, user_data=None):
+            if sort_func is not None:
+                compare_func = wrap_list_store_sort_func(sort_func)
+            else:
+                compare_func = None
+
+            return Gtk.CustomSorter.new(compare_func, user_data)
+
+        def set_sort_func(self, sort_func, user_data=None):
+            if sort_func is not None:
+                compare_func = wrap_list_store_sort_func(sort_func)
+            else:
+                compare_func = None
+
+            return super().set_sort_func(compare_func, user_data)
+
+    CustomSorter = override(CustomSorter)
+    __all__.append("CustomSorter")
+
 
 if not get_option("legacy_autoinit"):  # TODO: or GTK5
     initialized = False
