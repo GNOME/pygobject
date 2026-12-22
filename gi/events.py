@@ -20,7 +20,6 @@
 
 __all__ = ["GLibEventLoop", "GLibEventLoopPolicy"]
 
-import contextlib
 import sys
 import asyncio
 import inspect
@@ -176,7 +175,8 @@ class _GLibEventLoopMixin:
         The passed quit function is used to stop all recursion levels when
         stop() is called.
         """
-        assert self._context.acquire()
+        if not self._context.acquire():
+            raise AssertionError("Could not acquire glib context")
 
         self._quit_funcs.append(quit_func)
         # Nested main context iteration (by using glib API)
@@ -226,12 +226,12 @@ class _GLibEventLoopMixin:
             self._context.release()
             self._thread_id = None
 
+            # _run_forever_cleanup exists for python >= 3.13
             if hasattr(self, "_run_forever_setup"):
                 self._run_forever_cleanup()
             else:
                 asyncio._set_running_loop(None)
-                with contextlib.suppress(AttributeError):
-                    self._set_coroutine_origin_tracking(False)
+                self._set_coroutine_origin_tracking(False)
                 sys.set_asyncgen_hooks(*old_agen_hooks)
 
                 self._stopping = False
@@ -292,8 +292,10 @@ class _GLibEventLoopMixin:
 
         # The idle source disables itself and we are in the other which will not recurse
         self._may_iterate = False
-        self._run_once()
-        self._may_iterate = True
+        try:
+            self._run_once()
+        finally:
+            self._may_iterate = True
 
     def _glib_idle_dispatch(self):
         assert self._may_iterate
@@ -328,7 +330,7 @@ class _GLibEventLoopMixin:
             f"ctx=0x{hash(self._context):X} loop=0x{hash(self._main_loop):X}>"
         )
 
-    # The purpose of these mixins is to se the thread local main context,
+    # The purpose of these mixins is to set the thread local main context,
     # which is useful for threading without an EventLoopPolicy.
     def __enter__(self):
         # Already entered, assume everything is fine
