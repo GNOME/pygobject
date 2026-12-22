@@ -404,9 +404,7 @@ class _GLibEventLoopRunMixin:
     # This class is only needed for cpython < 3.13.
 
     def run_forever(self):
-        # NOTE: self._check_running was only added in 3.8 (with a typo in 3.7)
-        if self.is_running():
-            raise RuntimeError("This event loop is already running")
+        self._check_running()
 
         with (
             _ossighelper.register_sigint_fallback(self._main_loop.quit),
