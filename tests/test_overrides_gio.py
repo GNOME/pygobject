@@ -422,10 +422,6 @@ def test_file_truediv():
     assert file_absolute_arg.peek_path() == folder.peek_path()
 
 
-@pytest.mark.skipif(
-    not hasattr(Gio.ListStore, "find_with_equal_func_full"),
-    reason="ListStore.find_with_equal_func_full() is available in Gio 2.74",
-)
 def test_list_store_find_with_equal_func():
     def test(*user_data):
         class TestObject(GObject.Object):
@@ -458,3 +454,19 @@ def test_list_store_find_with_equal_func():
 
     test()
     test((100, "data"))
+
+
+class MyItem(GObject.Object):
+    name = GObject.Property(type=str)
+
+
+def test_list_store_find_with_equal_func_with_none_value():
+    store = Gio.ListStore.new(MyItem)
+    store.append(MyItem(name="Foo"))
+    store.append(MyItem(name="Bar"))
+    store.append(MyItem(name="Baz"))
+
+    success, position = store.find_with_equal_func(None, lambda it, _: it.name == "Baz")
+
+    assert success
+    assert position == 2
