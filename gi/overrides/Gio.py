@@ -557,12 +557,17 @@ class ListStore(Gio.ListStore, Generic[ObjectItemType]):
     #   compare_func: Callable[Concatenate[ObjectItemType, ObjectItemType, *TypedVarTuple('Args')], int]
     #   *user_data: *TypedVarTuple('Args')
     # Since those are only available on Python ≥ 3.11, let's keep the arguments untyped for now.
-    def sort(self, compare_func: Callable[..., int], *user_data) -> None:
+    def sort(
+        self, compare_func: Callable[[ObjectItemType, ObjectItemType], int], *user_data
+    ) -> None:
         compare_func = wrap_list_store_sort_func(compare_func)
         return super().sort(compare_func, *user_data)
 
     def insert_sorted(
-        self, item: ObjectItemType, compare_func: Callable[..., int], *user_data
+        self,
+        item: ObjectItemType,
+        compare_func: Callable[[ObjectItemType, ObjectItemType], int],
+        *user_data,
     ) -> None:
         compare_func = wrap_list_store_sort_func(compare_func)
         return super().insert_sorted(item, compare_func, *user_data)
@@ -630,7 +635,12 @@ class ListStore(Gio.ListStore, Generic[ObjectItemType]):
         else:
             raise TypeError
 
-    def find_with_equal_func(self, item, equal_func, *user_data):
+    def find_with_equal_func(
+        self,
+        item: ObjectItemType | None,
+        equal_func: Callable[[ObjectItemType, ObjectItemType | None], bool],
+        *user_data,
+    ) -> tuple[bool, int]:
         # find_with_equal_func() is not suited for language bindings,
         # see: https://gitlab.gnome.org/GNOME/glib/-/issues/2447.
         # Use find_with_equal_func_full() instead.
