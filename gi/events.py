@@ -36,11 +36,6 @@ from . import _ossighelper
 from gi import PyGIDeprecationWarning
 from gi.repository import GLib
 
-try:
-    g_main_loop_run = super(GLib.MainLoop, GLib.MainLoop).run
-except AttributeError:
-    g_main_loop_run = GLib.MainLoop.run
-
 
 class _IdleSource(GLib.Source):
     """Internal helper source for idle task handling
@@ -405,6 +400,10 @@ class _GLibEventLoopRunMixin:
 
     def run_forever(self):
         self._check_running()
+
+        # We use the super class here, to bypass the signal and event loop
+        # initialization done in GLib's override.
+        g_main_loop_run = super(GLib.MainLoop, GLib.MainLoop).run
 
         with (
             _ossighelper.register_sigint_fallback(self._main_loop.quit),
