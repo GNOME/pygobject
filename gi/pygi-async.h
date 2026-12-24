@@ -40,6 +40,7 @@ typedef struct {
     PyObject *exception;
 
     gboolean log_tb;
+    PyObject *cancelled_msg;
 
     GArray *callbacks;
 } PyGIAsync;

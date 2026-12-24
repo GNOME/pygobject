@@ -26,7 +26,7 @@ providing:
 
 1. An :mod:`asyncio` event loop implementation, enabling normal operation of
 Python's asynchronous code.
-2. Awaitable objects for Gio's asynchronous functions, allowing ``await``
+2. Future like objects for Gio's asynchronous functions, allowing ``await``
 syntax within Python coroutines.
 
 Event Loop Integration
@@ -103,6 +103,9 @@ This allows you to use ``await`` and cancel operations from within a coroutine.
 
 
     asyncio.run(list_files(), loop_factory=GLibEventLoop)
+
+The awaitable will raise a :class:`asyncio.CancelledError` if the asynchronous
+function returns a `G_IO_ERROR_CANCELLED` error. [#cancel]_
 
 Example: Download Window with Async Feedback
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -196,3 +199,8 @@ button during an ongoing task using :meth:`Gtk.Widget.set_sensitive`.
                   then use the deprecated :class:`GLibEventLoopPolicy` as a
                   context manager as that will continue to work in Python 3.16
                   until the class is removed from pygobject.
+.. [#cancel] Before pygobject 3.55.3 :class:`GLib.Error` was also used for
+             cancellations. However, when using `await` and cancelling a
+             :class:`asyncio.Task`, the task replaced it with a
+             :class:`asyncio.CancelledError`. This resulted in an identical
+             behaviour in the usual case.

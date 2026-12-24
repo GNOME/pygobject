@@ -66,7 +66,9 @@ class TestAsync(unittest.TestCase):
             # cancellable created implicitly
             res = f.enumerate_children_async("standard::*", 0, GLib.PRIORITY_DEFAULT)
             res.cancel()
-            with self.assertRaisesRegex(GLib.GError, "Operation was cancelled"):
+            with self.assertRaisesRegex(
+                asyncio.CancelledError, "Operation was cancelled"
+            ):
                 await res
 
             # cancellable passed explicitly
@@ -76,7 +78,9 @@ class TestAsync(unittest.TestCase):
             )
             self.assertEqual(res.cancellable, cancel)
             cancel.cancel()
-            with self.assertRaisesRegex(GLib.GError, "Operation was cancelled"):
+            with self.assertRaisesRegex(
+                asyncio.CancelledError, "Operation was cancelled"
+            ):
                 await res
 
         self.loop.run_until_complete(run())
@@ -132,34 +136,17 @@ class TestAsync(unittest.TestCase):
 
             cancel = Gio.Cancellable()
 
-            try:
+            with self.assertRaisesRegex(
+                asyncio.CancelledError, "custom cancellation message"
+            ):
                 # Start low priority task which will be cancelled (lower than default idle)
                 async_call = f.enumerate_children_async(
                     "standard::*", 0, GLib.PRIORITY_LOW, cancel
                 )
                 await async_call
 
-                self.fail("await did not raise!")
-            except asyncio.CancelledError:
-                self.assertTrue(cancel.is_cancelled())
-
-                gio_exception = async_call.exception()
-                self.assertIsInstance(gio_exception, GLib.GError)
-                self.assertTrue(
-                    gio_exception.matches(
-                        Gio.io_error_quark(), Gio.IOErrorEnum.CANCELLED
-                    )
-                )
-
-                # re-raise cancellation
-                raise
-
         task = self.loop.create_task(run())
-        with self.assertRaisesRegex(
-            asyncio.CancelledError,
-            "" if sys.version_info < (3, 11) else "custom cancellation message",
-        ):
-            self.loop.run_until_complete(task)
+        self.loop.run_until_complete(task)
 
     def test_not_completed(self):
         """Querying an uncompleted task raises exceptions."""
@@ -178,6 +165,17 @@ class TestAsync(unittest.TestCase):
 
             # And, await it
             await res
+
+        self.loop.run_until_complete(run())
+
+    def test_gather(self):
+        """asyncio.gather works."""
+        f = Gio.file_new_for_path("./")
+
+        async def run():
+            res = f.enumerate_children_async("standard::*", 0, GLib.PRIORITY_DEFAULT)
+
+            await asyncio.gather(res)
 
         self.loop.run_until_complete(run())
 
@@ -257,8 +255,7 @@ class TestAsync(unittest.TestCase):
         self.loop.run_until_complete(run())
 
         self.assertRegex(msg, ".*exception was never retrieved")
-        self.assertIsInstance(exc, GLib.GError)
-        assert exc.matches(Gio.io_error_quark(), Gio.IOErrorEnum.CANCELLED)
+        self.assertIsInstance(exc, asyncio.CancelledError)
 
     def test_no_running_loop(self):
         f = Gio.file_new_for_path("./")

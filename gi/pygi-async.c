@@ -23,12 +23,14 @@
 #include "pygi-invoke.h"
 #include "pygutil.h"
 #include "pygobject-object.h"
+#include "gio/gio.h"
 
 #if PY_VERSION_HEX < 0x030C00A3
 #include <structmember.h>
 #endif
 
 static PyObject *asyncio_InvalidStateError;
+static PyObject *asyncio_CancelledError;
 static PyObject *asyncio_get_running_loop;
 #if defined(PYPY_VERSION)
 static PyObject *contextvars_copy_context;
@@ -70,11 +72,64 @@ async_cancel (PyGIAsync *self, PyObject *args, PyObject *kwargs)
 {
     static char *kwlist[] = { "msg", NULL };
     const char *msg = NULL;
+    PyObject *cancelled;
+    int was_cancelled;
+    PyObject *res;
 
     if (!PyArg_ParseTupleAndKeywords (args, kwargs, "|z", kwlist, &msg))
         return NULL;
 
-    return PyObject_CallMethod (self->cancellable, "cancel", NULL);
+    cancelled = PyObject_CallMethod (self->cancellable, "is_cancelled", NULL);
+    if (!cancelled) return NULL;
+
+    /*
+     * This is racy as someone else could also cancel at the same time.
+     * However this is only used to decide whether we "consumed" the cancel
+     * call or if the surrounding code should itself do a cancellation in case
+     * multiple cancel calls happend.
+     */
+    was_cancelled = !Py_IsTrue (cancelled);
+    Py_DECREF (cancelled);
+
+    res = PyObject_CallMethod (self->cancellable, "cancel", NULL);
+    if (!res) return NULL;
+
+    Py_DECREF (res);
+
+    if (was_cancelled && msg && !self->cancelled_msg)
+        self->cancelled_msg = PyUnicode_FromString (msg);
+
+    return PyBool_FromLong (was_cancelled);
+}
+
+static PyObject *
+async_cancelled (PyGIAsync *self)
+{
+    int iscancelled;
+
+    if (!self->exception) Py_RETURN_FALSE;
+
+    iscancelled =
+        PyObject_IsInstance (self->exception, asyncio_CancelledError);
+    if (iscancelled == -1) return NULL;
+
+    return PyBool_FromLong (iscancelled);
+}
+
+static PyObject *
+async_make_cancelled_error (PyGIAsync *self)
+{
+    PyObject *res;
+
+    if (!self->cancelled_msg) {
+        res = PyObject_CallNoArgs (asyncio_CancelledError);
+    } else {
+        res =
+            PyObject_CallOneArg (asyncio_CancelledError, self->cancelled_msg);
+        Py_CLEAR (self->cancelled_msg);
+    }
+
+    return res;
 }
 
 static PyObject *
@@ -309,6 +364,9 @@ out:
 
 static PyMethodDef async_methods[] = {
     { "cancel", (PyCFunction)async_cancel, METH_VARARGS | METH_KEYWORDS },
+    { "cancelled", (PyCFunction)async_cancelled, METH_NOARGS },
+    { "_make_cancelled_error", (PyCFunction)async_make_cancelled_error,
+      METH_NOARGS },
     { "done", (PyCFunction)async_done, METH_NOARGS },
     { "result", (PyCFunction)async_result, METH_NOARGS },
     { "exception", (PyCFunction)async_exception, METH_NOARGS },
@@ -416,6 +474,7 @@ finally:
     if (self->cancellable) Py_CLEAR (self->cancellable);
     if (self->result) Py_CLEAR (self->result);
     if (self->exception) Py_CLEAR (self->exception);
+    if (self->cancelled_msg) Py_CLEAR (self->cancelled_msg);
 
     /* Precation, cannot happen */
     if (self->callbacks) g_array_free (self->callbacks, TRUE);
@@ -477,12 +536,35 @@ pygi_async_finish_cb (GObject *source_object, gpointer res, PyGIAsync *self)
 
     if (PyErr_Occurred ()) {
         PyObject *exc = NULL, *value = NULL, *traceback = NULL;
+        GQuark g_io_error_quark;
+        PyObject *cancelled;
 
         /* NOTE: cPython >=3.12 has PyErr_{Get,Set}RaisedException */
         PyErr_Fetch (&exc, &value, &traceback);
         PyErr_NormalizeException (&exc, &value, &traceback);
 
-        self->exception = value;
+        /* Fetch the g_io_error_quark here to avoid linking against gio */
+        g_io_error_quark = g_quark_try_string ("g-io-error-quark");
+
+        /* Assume it is a GLib.Error instance, if not ignore the error */
+        cancelled = PyObject_CallMethod (
+            value, "matches", "ii", g_io_error_quark, G_IO_ERROR_CANCELLED);
+        PyErr_Clear ();
+
+        if (Py_IsTrue (cancelled)) {
+            /* Return an asyncio.CancelledError instead for API consistency */
+            if (!self->cancelled_msg)
+                self->cancelled_msg =
+                    PyObject_GetAttrString (value, "message");
+
+            self->exception = async_make_cancelled_error (self);
+            Py_XDECREF (value);
+        } else {
+            self->exception = value;
+        }
+
+        Py_XDECREF (cancelled);
+
         self->log_tb = TRUE;
 
         Py_XDECREF (exc);
@@ -618,6 +700,10 @@ pygi_async_register_types (PyObject *module)
     asyncio_InvalidStateError =
         PyObject_GetAttrString (asyncio, "InvalidStateError");
     if (asyncio_InvalidStateError == NULL) goto fail;
+
+    asyncio_CancelledError =
+        PyObject_GetAttrString (asyncio, "CancelledError");
+    if (asyncio_CancelledError == NULL) goto fail;
 
     asyncio_get_running_loop =
         PyObject_GetAttrString (asyncio, "_get_running_loop");
